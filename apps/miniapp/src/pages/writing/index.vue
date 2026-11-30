@@ -76,6 +76,11 @@ function close() {
 /** 弹窗：Continue Learning —— 继续下一批新词 */
 async function onModalContinue() {
   const nextPhase = await learning.continueLearning()
+  // 失败时 continueLearning 会恢复弹窗并保持 writing，此时不要跳转
+  if (nextPhase === 'writing') {
+    uni.showToast({ title: learning.error || '继续学习失败，请重试', icon: 'none' })
+    return
+  }
   uni.redirectTo({
     url:
       nextPhase === 'new'

@@ -5,6 +5,7 @@ import type {
   WordWithSensesDto,
   WritingResultDto,
 } from '@englis-vocabulary/shared'
+import { useUserStore } from './user'
 import { getCatalogWordsCached } from '@/utils/catalog-cache'
 import { getDueReviews, submitWriting } from '@/api/learning'
 import { completeDailyTask, getDailyTasks, saveLearningSession } from '@/api/progress'
@@ -329,12 +330,25 @@ export const useLearningStore = defineStore('learning', () => {
     if (!item || !userId.value) return null
     const isRetry = isRetryMode.value
 
-    const result = await submitWriting({
+    const payload = {
       wordSenseId: item.wordSenseId,
       inputAnswer: input,
       isIndependent: true,
-      attemptType: isRetry ? 'immediate_retry' : 'scheduled',
-    })
+      attemptType: isRetry ? ('immediate_retry' as const) : ('scheduled' as const),
+    }
+    let result: WritingResultDto
+    try {
+      result = await submitWriting(payload)
+    } catch (err) {
+      // 学习途中 token 过期：request.ts 已清 token 并通知 user store，
+      // 这里重新登录一次后自动重试当前题，避免用户卡在输入框反复 401。
+      if (err instanceof Error && err.message.includes('401')) {
+        await useUserStore().ensureUser()
+        result = await submitWriting(payload)
+      } else {
+        throw err
+      }
+    }
     const isCorrect = result.isCorrect
 
     if (isCorrect) {
@@ -357,7 +371,14 @@ export const useLearningStore = defineStore('learning', () => {
         (phase.value === 'review' && item.isReview) ||
         (phase.value === 'writing' && !item.isReview)
       ) {
-        await completeMatchingTask(item)
+        const taskDone = await completeMatchingTask(item)
+        if (!taskDone && !item.isReview) {
+          // 任务完成失败：回退新词计数，让 continueLearning 重新拉到这个词再试，
+          // 否则服务端 newWordCount 永久少一个而前端以为已学过。
+          const idx = countedNewWordIds.value.indexOf(item.wordSenseId)
+          if (idx >= 0) countedNewWordIds.value.splice(idx, 1)
+          stats.value.newWords = Math.max(0, stats.value.newWords - 1)
+        }
       }
     } else {
       stats.value.wrong += 1
@@ -369,8 +390,8 @@ export const useLearningStore = defineStore('learning', () => {
     return value
   }
 
-  /** 完成当前词对应的每日任务（新词任务） */
-  async function completeMatchingTask(item: StudyItem) {
+  /** 完成当前词对应的每日任务。返回是否完成成功（找不到任务视为无需完成） */
+  async function completeMatchingTask(item: StudyItem): Promise<boolean> {
     const taskType = item.isReview ? 'review' : 'new'
     // 只完成当前词对应的任务；找不到就不动其它任务，避免错误回退完成别人的任务
     const task = dailyTasks.value.find(
@@ -379,12 +400,14 @@ export const useLearningStore = defineStore('learning', () => {
         t.taskType === taskType &&
         t.taskStatus !== 'completed',
     )
-    if (!task) return
+    if (!task) return true
     try {
       const result = await completeDailyTask(task.id)
       dailyTasks.value = result.tasks
+      return true
     } catch {
-      // 任务计数失败不影响学习主流程
+      // 任务完成失败：返回 false，由 checkAnswer 回退计数
+      return false
     }
   }
 
@@ -426,13 +449,15 @@ export const useLearningStore = defineStore('learning', () => {
         const pendingReview = dailyTasks.value.filter(
           (t) => t.taskType === 'review' && t.taskStatus !== 'completed',
         )
-        if (pendingReview.length > 0) {
+        // 补掌握队列可能因为词库重建后 ID 对不上而为空：
+        // 空队列 + phase='review' 是不可恢复的死状态，必须避开。
+        const remediationItems = pendingReview.length > 0
+          ? await buildItemsByIds(pendingReview.map((t) => t.wordSenseId), true)
+          : []
+        if (remediationItems.length > 0) {
           remediationMode.value = true
           phase.value = 'review'
-          queue.value = await buildItemsByIds(
-            pendingReview.map((t) => t.wordSenseId),
-            true,
-          )
+          queue.value = remediationItems
           index.value = 0
         } else {
           remediationMode.value = false
@@ -489,30 +514,37 @@ export const useLearningStore = defineStore('learning', () => {
 
   /** 弹窗选 Continue Learning：继续下一个词；队列耗尽则加载后续课程词 */
   async function continueLearning(): Promise<LearningPhase> {
-    showTenWordModal.value = false
-    if (newIndex.value < newQueue.value.length - 1) {
-      newIndex.value += 1
+    try {
+      showTenWordModal.value = false
+      if (newIndex.value < newQueue.value.length - 1) {
+        newIndex.value += 1
+        phase.value = 'new'
+        persistSession()
+        return phase.value
+      }
+      await loadDailyTasks(userId.value)
+      const ids = pendingNewWordIds().filter(
+        (id) => !countedNewWordIds.value.includes(id),
+      )
+      const more = await buildItemsByIds(ids)
+      if (more.length === 0) {
+        // PRD 7.2：空路径也要落盘（标记已完成），否则重启后又弹一次询问
+        phase.value = 'result'
+        pendingTenWordPrompt.value = false
+        clearSession()
+        return phase.value
+      }
+      newQueue.value = more
+      newIndex.value = 0
       phase.value = 'new'
       persistSession()
       return phase.value
-    }
-    await loadDailyTasks(userId.value)
-    const ids = pendingNewWordIds().filter(
-      (id) => !countedNewWordIds.value.includes(id),
-    )
-    const more = await buildItemsByIds(ids)
-    if (more.length === 0) {
-      // PRD 7.2：空路径也要落盘（标记已完成），否则重启后又弹一次询问
-      phase.value = 'result'
-      pendingTenWordPrompt.value = false
-      clearSession()
+    } catch (err) {
+      // 网络/词库拉取失败：恢复弹窗，让用户能重试而不是卡在 Writing 页
+      showTenWordModal.value = true
+      error.value = err instanceof Error ? err.message : '继续学习失败'
       return phase.value
     }
-    newQueue.value = more
-    newIndex.value = 0
-    phase.value = 'new'
-    persistSession()
-    return phase.value
   }
 
   /** 弹窗选 Finish for Today，或用户在 5~9 词时主动结束 */

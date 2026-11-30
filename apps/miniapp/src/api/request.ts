@@ -11,6 +11,12 @@ interface RequestOptions<TData> {
 
 const DEFAULT_BASE_URL = 'http://localhost:3000/api'
 
+/** 401 全局回调：由 user store 注册，用于清掉内存中的登录态，让下次 ensureUser 重新登录 */
+let onUnauthorized: (() => void) | null = null
+export function setUnauthorizedHandler(handler: () => void): void {
+  onUnauthorized = handler
+}
+
 function getBaseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '')
 }
@@ -41,7 +47,10 @@ export function request<TResponse, TData = unknown>(
           return
         }
 
-        if (res.statusCode === 401) clearAuthToken()
+        if (res.statusCode === 401) {
+          clearAuthToken()
+          onUnauthorized?.()
+        }
         reject(new Error(body?.message || `请求失败：HTTP ${res.statusCode}`))
       },
       fail: (error) => {

@@ -195,9 +195,12 @@ export class ProgressService {
   /** 获取/生成当日任务。已存在则直接返回（唯一约束保证不重复生成） */
   async getDailyTasks(userId: string, dateStr?: string): Promise<DailyTasksResultDto> {
     const user = await this.ensureUser(userId)
-    const learningDate = this.parseDate(
-      dateStr ?? dateKeyInTimeZone(new Date(), user.timezone),
-    )
+    // 用户时区的"今天"是唯一的权威日期：查询历史日期只做读取，
+    // 绝不能拿客户端传来的 date 当写操作的边界（传未来日期会清空真实任务）。
+    const todayKey = dateKeyInTimeZone(new Date(), user.timezone)
+    const today = this.parseDate(todayKey)
+    const learningDate = this.parseDate(dateStr ?? todayKey)
+    const isToday = learningDate.getTime() === today.getTime()
 
     // 先读取当日汇总，不在这里创建空记录（避免只拉任务就让 streak 虚增）
     let learning = await this.prisma.dailyLearning.findUnique({
@@ -212,16 +215,30 @@ export class ProgressService {
       },
       orderBy: { nextReviewAt: 'asc' },
     })
-    // 清理历史遗留的未完成 review 任务：DailyTask 唯一键含 learningDate，
-    // 同一个到期词若不清理会每天生成一条 pending 任务并永久堆积。
-    await this.prisma.dailyTask.deleteMany({
-      where: {
-        userId,
-        taskType: 'review',
-        taskStatus: 'pending',
-        learningDate: { lt: learningDate },
-      },
-    })
+    // 只在查询"今天"时处理历史未完成任务，边界固定用"今天"，
+    // 与客户端传来的 date 无关；查历史日期时绝不写库。
+    if (isToday) {
+      // 新词批次要延续：用户昨天没学完的 10 个词，今天应该继续学同一批，
+      // 而不是删掉后重新推送（那样会永远停在前 10 个词）。
+      await this.prisma.dailyTask.updateMany({
+        where: {
+          userId,
+          taskType: 'new',
+          taskStatus: 'pending',
+          learningDate: { lt: today },
+        },
+        data: { learningDate: today },
+      })
+      // 复习任务则相反：按到期时间每天重新生成，清掉历史未完成的避免堆积。
+      await this.prisma.dailyTask.deleteMany({
+        where: {
+          userId,
+          taskType: 'review',
+          taskStatus: 'pending',
+          learningDate: { lt: today },
+        },
+      })
+    }
     for (const [index, due] of dueWords.entries()) {
       await this.prisma.dailyTask.upsert({
         where: {

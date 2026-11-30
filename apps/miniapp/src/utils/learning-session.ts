@@ -86,5 +86,9 @@ export function isResumableSession(
   if (!session || session.date !== today) return false
   // 老快照没有 userId（历史数据）：保守起见丢弃，避免串号
   if (!session.userId || (userId && session.userId !== userId)) return false
+  // review 阶段但队列为空是死状态（补掌握队列构建失败会留下这种快照），不可恢复
+  if (session.phase === 'review' && (!Array.isArray(session.queue) || session.queue.length === 0)) {
+    return false
+  }
   return session.phase === 'review' || session.phase === 'new' || session.phase === 'writing'
 }

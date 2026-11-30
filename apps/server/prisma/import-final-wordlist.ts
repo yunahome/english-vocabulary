@@ -192,8 +192,25 @@ async function main() {
     const dt = await prisma.dailyTask.findMany({ where: { wordSenseId: old.id } })
     for (const rec of dt) {
       if (rec.taskStatus === 'completed') {
-        await prisma.dailyTask.update({ where: { id: rec.id }, data: { wordSenseId: targetId } })
-        migrated++
+        // 目标唯一键 (userId, learningDate, wordSenseId, taskType) 可能已存在
+        // （同一用户同一天对重复词义都学过），此时删除旧记录而不是 update 触发 P2002。
+        const conflict = await prisma.dailyTask.findUnique({
+          where: {
+            userId_learningDate_wordSenseId_taskType: {
+              userId: rec.userId,
+              learningDate: rec.learningDate,
+              wordSenseId: targetId,
+              taskType: rec.taskType,
+            },
+          },
+        })
+        if (conflict) {
+          await prisma.dailyTask.delete({ where: { id: rec.id } })
+          dropped++
+        } else {
+          await prisma.dailyTask.update({ where: { id: rec.id }, data: { wordSenseId: targetId } })
+          migrated++
+        }
       } else {
         await prisma.dailyTask.delete({ where: { id: rec.id } })
         dropped++

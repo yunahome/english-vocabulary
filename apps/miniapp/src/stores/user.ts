@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { UserDto } from '@englis-vocabulary/shared'
 import { getCurrentUser, loginWithWechat } from '@/api/auth'
+import { setUnauthorizedHandler } from '@/api/request'
 import {
   clearAuthToken,
   getAuthToken,
@@ -91,6 +92,15 @@ export const useUserStore = defineStore('user', () => {
       })
     return pendingLogin
   }
+
+  /** 401 时清内存登录态（token 已由 request.ts 清掉），下次 ensureUser 会重新登录 */
+  function invalidateSession() {
+    ready.value = false
+    userId.value = ''
+    user.value = null
+    pendingLogin = null
+  }
+  setUnauthorizedHandler(invalidateSession)
 
   function logout() {
     clearAuthToken()

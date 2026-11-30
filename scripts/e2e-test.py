@@ -396,11 +396,25 @@ await p.$disconnect()}})()"""],
                   gap is not None and gap.get('isValidMasteryAttempt') is False
                   and gap.get('correctStreak') == 0, str(gap))
 
-        # ---------- 12.6 边界：跨天查询 ----------
+        # ---------- 12.6 边界：跨天查询不得破坏今日任务 ----------
+        today_before = ok('/progress/daily-tasks', tok)
+        pending_before = len([t for t in today_before['tasks'] if t['taskStatus'] != 'completed'])
         st, b = req('/progress/daily-tasks?date=2020-01-01', tok=tok)
         check('按历史日期查询每日任务返回该日独立数据',
               st == 200 and b['data']['date'].startswith('2020-01-01'),
               f"status={st} date={b.get('data',{}).get('date') if st==200 else b}")
+        today_after = ok('/progress/daily-tasks', tok)
+        pending_after = len([t for t in today_after['tasks'] if t['taskStatus'] != 'completed'])
+        check('查询历史日期不会清空今日待办任务',
+              pending_after >= pending_before,
+              f'before={pending_before} after={pending_after}')
+        # 未来日期同样不得破坏今日任务
+        st, b = req('/progress/daily-tasks?date=2099-01-01', tok=tok)
+        today_future = ok('/progress/daily-tasks', tok)
+        pending_future = len([t for t in today_future['tasks'] if t['taskStatus'] != 'completed'])
+        check('查询未来日期不会清空今日待办任务',
+              st == 200 and pending_future >= pending_before,
+              f'before={pending_before} after={pending_future}')
 
         # ---------- 13. 运行时写词接口已移除 ----------
         new_word = f'e2etest{int(time.time())}'
