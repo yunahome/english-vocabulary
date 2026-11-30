@@ -67,7 +67,7 @@ english-vocabulary/
 │       ├── prisma/
 │       │   ├── schema.prisma         # 17 张业务表
 │       │   ├── migrations/           # 迁移 SQL
-│       │   ├── seed.ts               # 5 阶段 + 100 基础词（幂等）
+│       │   ├── seed.ts               # 建课程骨架（幂等；最终词表由 import-final 导入）
 │       │   ├── lesson-words-extra.ts # 扩展词表 80 个
 │       │   ├── pdf-words.json        # 墨典小学英语 1532 词（清洗后）
 │       │   ├── import-pdf-words.ts   # PDF 词表导入（幂等）
@@ -150,7 +150,7 @@ english-vocabulary/
 
 **词表顺序 vs 学习乱序**：数据库按 Excel 行序存 `WordSense.sortOrder`（1–1079），课程与每日任务按该顺序取词；前端 `buildItemsByIds()` 仅对当前批次内做 Fisher-Yates 洗牌，不改变数据库顺序，断点恢复按已存队列原样还原。
 
-**TabBar**：微信原生 tabBar，图标由 `apps/miniapp/scripts/gen-tab-icons.mjs` 生成。**UI 素材**：`static/assets/` 下图片从 UI 设计稿裁出；发音 `pronunciationUrl` 为空，点扬声器提示「发音素材待接入」。
+**TabBar**：微信原生 tabBar，图标由 `apps/miniapp/scripts/gen-tab-icons.mjs` 生成。**UI 素材**：`static/assets/` 下图片从 UI 设计稿裁出；1079 个单词发音已生成并接入，本地走 `/api/audio/:filename`、真机走 COS 域名。
 
 ### 共享类型
 
@@ -259,7 +259,7 @@ pnpm --filter @english-vocabulary/server test  # 后端单测（20 项）
 pnpm db:generate    # 重新生成 Prisma Client
 pnpm db:migrate     # 开发期迁移并生成 migration
 pnpm db:deploy      # 应用现有 migration（生产环境）
-pnpm db:seed        # 写入 5 阶段 + 100 基础词（幂等）
+pnpm db:seed        # 建课程骨架（幂等）
 pnpm --filter @english-vocabulary/server prisma:import-final  # 全量导入最终 1079 词表
 python3 scripts/gen-audio.py                # 用 edge-tts 批量生成 1079 个发音（需 pip install edge-tts>=7.3.1）
 pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 把 /audio/xxx.mp3 回填到词表与数据库

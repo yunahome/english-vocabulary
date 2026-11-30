@@ -376,9 +376,9 @@ redirectToPhase(phase) 跳到正确页面
 
 `getCatalogWordsCached()`（utils/catalog-cache.ts）：
 
-- 本地缓存 24 小时，key 是 `ev_catalog_words_v2`
+- 本地缓存 24 小时，key 是 `ev_catalog_words_v3`
 - learning store 和 Vocabulary 页都用它，避免每次启动全量拉 1079 词
-- **词表重建时必须升级 key**（之前 1448→1079 就从 v1 升到 v2），否则旧缓存反查不到新词义会静默丢词
+- **词表字段变更时必须升级 key**（v1→v2 是 1448→1079 词表重建；v2→v3 是新增发音 URL），否则旧缓存反查不到新字段会静默丢词或提示"发音素材待接入"
 - `logout()` 会清缓存
 
 ### 9.2 图片解析
@@ -395,11 +395,31 @@ redirectToPhase(phase) 跳到正确页面
 
 `utils/audio.ts` 的 `resolveAudioUrl()`：
 
-- 后端 `pronunciationUrl` 存相对路径 `/audio/apple.mp3`
-- 拼成完整 URL：优先 `VITE_AUDIO_BASE_URL`（生产切 COS 时配），否则从 `VITE_API_BASE_URL` 去掉 `/api` 推导
+- 数据库 `pronunciationUrl` 存的是 **API 相对路径** `/audio/apple.mp3`，后端实际路由是 `/api/audio/apple.mp3`（挂了全局前缀）
+- 拼成完整 URL：优先 `VITE_AUDIO_BASE_URL`（真机发布配 COS 域名），否则用完整的 `VITE_API_BASE_URL`（**保留 `/api`**）
 - 已经是 `http(s)` 的 URL 原样返回，兼容未来直接存完整 URL
 
 学习页 `playAudio()` 用它解析后再 `uni.createInnerAudioContext()` 播放；URL 为空时提示"发音素材待接入"。
+
+> 踩过的坑：曾把 `/api` 去掉，真机请求 `/audio/xxx.mp3` 返回 404 + `EncodingError`。数据库存的是 API 相对路径，必须保留 `/api`。
+
+### 9.3.1 发音数据的来源与刷新
+
+学习页 `StudyItem.pronunciationUrl` 有三条来源，排查"提示发音素材待接入"时按顺序看：
+
+1. **新词队列** `buildItemsByIds()` / **复习队列** `buildDueItems()`：从 `getCatalogWordsCached()` 按 wordSenseId 反查，取最新词库值
+2. **断点恢复** `restoreSession()`：快照 `ev_learning_session_v1` 存了 StudyItem 全量数据，恢复时会调 `refreshStudyItemsMedia()` 按 wordSenseId 从最新词库补齐发音/图片/音标，词义字段保留快照值（不影响拼写答案）
+3. **词库缓存** `ev_catalog_words_v3`：24 小时 TTL；词表新增字段后必须升级 key，否则读旧缓存拿到空发音 URL
+
+### 9.3.2 真机发布（COS）
+
+音频 1079 个 mp3 已全量上传腾讯云 COS（13MB，不进小程序包，编译产物仅 848KB）。真机发布配置：
+
+- `apps/miniapp/.env` 设 `VITE_AUDIO_BASE_URL=https://<bucket>.cos.<region>.myqcloud.com`，重新编译
+- 小程序后台 → 开发设置 → **downloadFile 合法域名** 加入 COS 域名（不做真机全静音）
+- 上传脚本 `scripts/upload-audio-to-cos.py` 见后端开发文档第九章
+
+注意：音频走 COS 不依赖本地后端，但登录和 learning/progress 接口仍走 `VITE_API_BASE_URL`，真机要完整跑通，后端 API 域名也必须公网 HTTPS 并配合法域名。
 
 ### 9.4 Tab 图标
 

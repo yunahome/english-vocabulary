@@ -76,7 +76,7 @@ curl -X POST http://localhost:3000/api/words \
 ## 课程与词汇（catalog）
 
 ### GET /api/catalog/stages
-课程树：Stage → Unit → Level（5 个阶段，按 sortOrder 排序）。
+课程树：Stage → Unit → Level（当前 1 个 Stage / 1 个 Unit / 11 个 Level，按 sortOrder 排序）。
 
 ### GET /api/catalog/words
 全部单词，每词带 `senses` 词义数组，以及 `imageUrl`（图片占位）、`pronunciationUrl`。
@@ -86,6 +86,23 @@ curl -X POST http://localhost:3000/api/words \
 
 ### GET /api/catalog/stages/:stageId/words
 某阶段的必学词义（isRequired=true）。
+
+## 单词发音音频（audio）
+
+### GET /api/audio/:filename
+
+返回单词发音音频流，**公开接口**（无需 token），支持 Range 请求（206 分片）。
+
+- 文件来源：`data/audio/*.mp3`（edge-tts 预生成，1079 个）
+- 文件名校验：只允许 `[a-z0-9-]+\.mp3`，杜绝路径穿越；非法文件名/不存在返回 404
+- 响应头：`Content-Type: audio/mpeg`、`Accept-Ranges: bytes`、`Cache-Control: public, max-age=86400`
+
+```bash
+curl -I http://localhost:3000/api/audio/apple.mp3
+curl -H 'Range: bytes=0-99' http://localhost:3000/api/audio/apple.mp3
+```
+
+数据库 `Word.pronunciationUrl` 存 API 相对路径 `/audio/apple.mp3`，前端 `resolveAudioUrl()` 拼完整 URL：本地用 `VITE_API_BASE_URL`（含 `/api`），真机发布配 `VITE_AUDIO_BASE_URL` 指向 COS 域名。音频已全量上传 COS（1079/1079），真机走公网 HTTPS，不依赖本地后端。
 
 ## 学习提交（learning）—— 核心业务规则
 

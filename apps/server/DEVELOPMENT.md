@@ -107,7 +107,7 @@ apps/server/
 ├── prisma/
 │   ├── schema.prisma              ★ 数据库表结构定义（17 张表）
 │   ├── migrations/                历次迁移 SQL（版本控制）
-│   ├── seed.ts                    初始化：5 个阶段 + 100 基础词
+│   ├── seed.ts                    初始化课程骨架（最终词表由 import-final-wordlist.ts 导入）
 │   ├── import-pdf-words.ts        导入墨典 1532 词
 │   ├── import-enrichment.ts       导入完整学习资料
 │   ├── import-final-wordlist.ts   全量导入最终 1079 词表（当前在用）
@@ -310,7 +310,7 @@ pnpm dev          # nest start --watch，改 .ts 自动重启
 # 在仓库根目录
 pnpm typecheck                                   # 前后端类型检查
 pnpm --filter @english-vocabulary/server test     # 后端单测（20 项）
-pnpm test:e2e                                    # 端到端测试（49 项，需后端在跑）
+pnpm test:e2e                                    # 端到端测试（52 项，需后端在跑）
 
 # 或在 apps/server 目录
 pnpm typecheck
@@ -426,20 +426,39 @@ python3 scripts/gen-audio.py            # 全量 1079 词，断点续传
 pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 回填 URL
 ```
 
-产物在 `data/audio/*.mp3`（约 12MB，已 gitignore，可随时重建），`manifest.json` 记录 word→文件名映射。脚本支持 `--force` 重生成、`--voice` 换音色、`--rate` 调语速。
+产物在 `data/audio/*.mp3`（1079 个，约 13MB，已 gitignore，可随时重建），`manifest.json` 记录 word→文件名映射。脚本支持 `--force` 重生成、`--voice` 换音色、`--rate` 调语速。
 
 ### 9.2 URL 约定
 
-- 数据库 `Word.pronunciationUrl` 存**相对路径** `/audio/apple.mp3`
-- 后端 `GET /api/audio/apple.mp3` 返回音频流（公开接口，支持 Range）
-- 前端 `utils/audio.ts` 的 `resolveAudioUrl()` 拼成完整 URL：优先 `VITE_AUDIO_BASE_URL`，否则从 `VITE_API_BASE_URL` 去掉 `/api`
+- 数据库 `Word.pronunciationUrl` 存 **API 相对路径** `/audio/apple.mp3`
+- 本 Controller 挂全局前缀后，实际路由是 `GET /api/audio/apple.mp3`（公开，支持 Range）
+- 前端 `utils/audio.ts` 的 `resolveAudioUrl()` 拼完整 URL：优先 `VITE_AUDIO_BASE_URL`，否则用完整的 `VITE_API_BASE_URL`（**保留 `/api`**，因为数据库存的是 API 相对路径）
 
-这样设计的好处：本地开发零配置；生产切 COS 时只需配 `VITE_AUDIO_BASE_URL`，不用动数据库和后端。
+> 踩过的坑：早期实现曾把 `/api` 去掉，拼成 `/audio/apple.mp3`，请求 404、`EncodingError: Unable to decode audio data`。改正后才通。
 
-### 9.3 常见坑
+### 9.3 上传到 COS（真机发布）
+
+音频已全量上传到腾讯云 COS（1079/1079），本地 `data/audio/` 仅作重建源。前端切 COS 只需改一个环境变量，不用动数据库和后端。
+
+```bash
+pip install cos-python-sdk-v5
+export COS_SECRET_ID='...'  COS_SECRET_KEY='...'
+export COS_BUCKET='englis-vocabulary-1405861423'  COS_REGION='ap-guangzhou'
+python3 scripts/upload-audio-to-cos.py --dry-run   # 预演
+python3 scripts/upload-audio-to-cos.py             # 全量上传（断点续传）
+```
+
+- 桶权限：**公有读私有写**（私有读写小程序读不了；公有读写等于公共网盘）
+- 上传脚本按 `manifest.json` 传 `audio/xxx.mp3`，与 `pronunciationUrl` 对齐；支持并发、失败重试、`--force` 覆盖
+- `apps/miniapp/.env` 配 `VITE_AUDIO_BASE_URL=https://<bucket>.cos.<region>.myqcloud.com`，重新编译
+- 小程序后台 → 开发管理 → 开发设置 → **downloadFile 合法域名** 加入 COS 域名（真机必配，否则静音）
+
+### 9.4 常见坑
 
 - 文件名只允许 `[a-z0-9-]+.mp3`，`the Terracotta Army` 会被转成 `the-terracotta-army.mp3`
 - 音频文件不入库，换机器后要重新生成（或从备份恢复）
+- 断点快照（`ev_learning_session_v1`）存了 StudyItem 全量数据；恢复时 `refreshStudyItemsMedia()` 按 wordSenseId 从最新词库补齐发音 URL，否则旧快照会一直提示「发音素材待接入」
+- 词库缓存 key 是 `ev_catalog_words_v3`，词表新增字段后必须升级 key，否则读旧缓存
 - `edge-tts` 是非官方通道，无 SLA；商业化项目建议改用 Azure TTS F0 免费档
 
 ---

@@ -35,17 +35,15 @@
 
 ## 种子数据
 
-`pnpm db:seed`（幂等）会写入：
+当前课程由 `pnpm db:seed`（建骨架，幂等）+ `pnpm --filter @english-vocabulary/server prisma:import-final`（导入最终词表）两步完成：
 
-- 5 个 Stage；
-- Elementary → Unit 1 → Level 1~16；
-- 100 个基础词（`seed.ts` + `lesson-words-extra.ts`）在 Level 1；
-- 墨典小学英语 PDF 词表 1532 词（`pdf-words.json`），追加到 Unit 1 的 Level 2~16；
-- Elementary 共 1 个 Unit / 16 个 Level / 1448 个必学词义；
+- `seed.ts` 建立阶段/Unit/Level 骨架；
+- `import-final-wordlist.ts` 从 `final-wordlist.json` 全量重建 1079 词并按 Excel 行序写入 `sortOrder`；
+- Elementary 共 1 个 Unit / 11 个 Level / 1079 个必学词义；
 - 每个词含音标、中文释义、词性，关联到 `LevelWord` 与 `StageWord`；
-- 每个词通过 `LevelWord` 关联到 Level 1、通过 `StageWord` 标记为 Elementary 必学。
+- 每个词通过 `LevelWord` 关联到对应 Level、通过 `StageWord` 标记为 Elementary 必学。
 
-图片 `imageUrl` 目前是 emoji 占位（小程序端会映射为从 UI 图裁出的本地素材），`pronunciationUrl` 为空。替换 `apps/server/prisma/seed.ts` 后重跑 seed 即可生效。
+`imageUrl` 目前多为空（小程序端映射为从 UI 图裁出的本地素材或 emoji 兜底）。`pronunciationUrl` 存 API 相对路径 `/audio/xxx.mp3`（1079 个词全部有值）：本地由后端 `GET /api/audio/:filename` 从 `data/audio/` 提供，真机发布时音频已全量上传腾讯云 COS、前端切 `VITE_AUDIO_BASE_URL` 即可，数据库不用改。刷新此字段用 `pnpm --filter @english-vocabulary/server prisma:backfill-audio`。
 
 ## 业务规则位置
 
