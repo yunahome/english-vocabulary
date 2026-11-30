@@ -1,8 +1,9 @@
 import type { WordWithSensesDto } from '@englis-vocabulary/shared'
 import { getCatalogWords } from '@/api/catalog'
 
-// v2：词表已全量重建（1448 → 1079），升级 key 让旧缓存自然失效
-const CATALOG_CACHE_KEY = 'ev_catalog_words_v2'
+// v3：词表新增发音 URL（pronunciationUrl），升级 key 让旧缓存（发音为空）自然失效
+// 历史：v2 = 词表全量重建（1448 → 1079）
+const CATALOG_CACHE_KEY = 'ev_catalog_words_v3'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 
 interface CatalogCache {
