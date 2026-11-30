@@ -5,7 +5,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common'
 import { Observable, map } from 'rxjs'
-import type { ApiResponse } from '@englis-vocabulary/shared'
+import type { ApiResponse } from '@english-vocabulary/shared'
 
 @Injectable()
 export class TransformInterceptor<T>

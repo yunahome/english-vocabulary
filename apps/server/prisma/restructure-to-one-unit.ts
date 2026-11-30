@@ -3,7 +3,7 @@
  * 按 StageWord.sortOrder 的顺序把所有必学词义重新分配到 16 个关卡。
  * 幂等：若已是 1 个 Unit 且 16 个 Level 则跳过。
  *
- * 用法：pnpm --filter @englis-vocabulary/server prisma:restructure
+ * 用法：pnpm --filter @english-vocabulary/server prisma:restructure
  */
 import { PrismaClient } from '@prisma/client'
 

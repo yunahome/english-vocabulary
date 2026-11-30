@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { UserDto } from '@englis-vocabulary/shared'
+import type { UserDto } from '@english-vocabulary/shared'
 import { getCurrentUser, loginWithWechat } from '@/api/auth'
 import { setUnauthorizedHandler } from '@/api/request'
 import {

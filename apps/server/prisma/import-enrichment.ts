@@ -2,7 +2,7 @@
  * 第四步：从 Excel 导入完整词汇资料，更新 Word 与 WordSense。
  * 幂等：按 word 匹配 Word，按 wordId + definition 匹配 WordSense，重复执行不会建重复数据。
  *
- * 用法：pnpm --filter @englis-vocabulary/server prisma:import-enrichment
+ * 用法：pnpm --filter @english-vocabulary/server prisma:import-enrichment
  */
 import { PrismaClient } from '@prisma/client'
 import { readFileSync } from 'node:fs'

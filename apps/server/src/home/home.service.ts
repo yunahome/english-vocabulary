@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
-import type { HomeSummaryDto } from '@englis-vocabulary/shared'
+import type { HomeSummaryDto } from '@english-vocabulary/shared'
 import {
   dateKeyInTimeZone,
   hourInTimeZone,

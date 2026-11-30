@@ -9,7 +9,7 @@
  * 5. 无法映射的旧词义记录归档统计后删除（随 WordSense 级联）
  *
  * 前置：已在 data/integration/backups/ 备份全库。
- * 用法：pnpm --filter @englis-vocabulary/server prisma:import-final
+ * 用法：pnpm --filter @english-vocabulary/server prisma:import-final
  */
 import { PrismaClient } from '@prisma/client'
 import { readFileSync } from 'node:fs'

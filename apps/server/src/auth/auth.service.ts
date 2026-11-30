@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config'
 import { PrismaService } from '../prisma.service'
 import { ProgressService } from '../progress/progress.service'
 import { isValidTimeZone, resolveTimeZone } from '../common/date-time'
-import type { AuthSessionDto, UserDto } from '@englis-vocabulary/shared'
+import type { AuthSessionDto, UserDto } from '@english-vocabulary/shared'
 import { WechatLoginDto } from './dto/wechat-login.dto'
 import { signSessionToken, verifySessionToken } from './token'
 

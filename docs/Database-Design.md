@@ -1,6 +1,6 @@
 # Database Design
 
-数据库：PostgreSQL 16（Docker 容器 `englis-vocabulary-postgres`），ORM：Prisma 6.19.3。
+数据库：PostgreSQL 16（Docker 容器 `english-vocabulary-postgres`），ORM：Prisma 6.19.3。
 无 Docker 时可用 PGlite 通过 PostgreSQL 协议暴露 5432 端口，代码无需改动。
 
 ## 当前表清单（17 张业务表）

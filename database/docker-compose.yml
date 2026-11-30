@@ -1,12 +1,12 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: englis-vocabulary-postgres
+    container_name: english-vocabulary-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-englis_vocabulary}
+      POSTGRES_DB: ${POSTGRES_DB:-english_vocabulary}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -14,7 +14,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-englis_vocabulary}
+        - pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-english_vocabulary}
       interval: 5s
       timeout: 3s
       retries: 10

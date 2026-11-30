@@ -2,7 +2,7 @@ import type {
   LevelLearningItemDto,
   StageDto,
   WordWithSensesDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 import { request } from './request'
 
 /** 课程树 Stage → Unit → Level */

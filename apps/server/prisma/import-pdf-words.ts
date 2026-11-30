@@ -3,7 +3,7 @@
  * 所有词追加到现有 Unit 1，每 100 词一个 Level（Level 2~16）。
  * 幂等：单词/词义/关卡关联均按唯一键 upsert，可重复执行。
  *
- * 用法：pnpm --filter @englis-vocabulary/server prisma:import-pdf
+ * 用法：pnpm --filter @english-vocabulary/server prisma:import-pdf
  */
 import { PrismaClient } from '@prisma/client'
 import { readFileSync } from 'node:fs'

@@ -9,7 +9,7 @@ import type {
   DailyTasksResultDto,
   UserLevelDto,
   UserStageDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 import {
   DAILY_MINIMUM_NEW_WORDS,
   selectNextNewWordBatch,

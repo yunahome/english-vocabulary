@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma.service'
 import { SubmitWritingDto } from './dto/submit-writing.dto'
-import type { UserWordDto, WritingResultDto } from '@englis-vocabulary/shared'
+import type { UserWordDto, WritingResultDto } from '@english-vocabulary/shared'
 import {
   MASTERY_STREAK,
   evaluateWritingAttempt,

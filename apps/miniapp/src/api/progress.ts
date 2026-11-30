@@ -2,7 +2,7 @@ import type {
   DailyTasksResultDto,
   UserLevelDto,
   UserStageDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 import { request } from './request'
 
 export function getDailyTasks(date?: string): Promise<DailyTasksResultDto> {

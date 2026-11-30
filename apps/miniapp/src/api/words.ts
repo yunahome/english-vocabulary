@@ -1,4 +1,4 @@
-import type { CreateWordInput, WordDto } from '@englis-vocabulary/shared'
+import type { CreateWordInput, WordDto } from '@english-vocabulary/shared'
 import { request } from './request'
 
 export function listWords(): Promise<WordDto[]> {

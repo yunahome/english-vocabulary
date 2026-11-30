@@ -7,7 +7,7 @@ import type {
   UnitDto,
   WordSenseDto,
   WordWithSensesDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 
 @Injectable()
 export class CatalogService {

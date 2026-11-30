@@ -206,7 +206,7 @@ importers:
       '@dcloudio/uni-mp-weixin':
         specifier: 3.0.0-5030420261029002
         version: 3.0.0-5030420261029002(debug@4.4.3(supports-color@8.1.1))(postcss@8.5.33)(rollup@4.68.8)(supports-color@8.1.1)(vue@3.4.21(typescript@4.9.5))
-      '@englis-vocabulary/shared':
+      '@english-vocabulary/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       pinia:
@@ -240,7 +240,7 @@ importers:
 
   apps/server:
     dependencies:
-      '@englis-vocabulary/shared':
+      '@english-vocabulary/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@nestjs/common':

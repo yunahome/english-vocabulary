@@ -2,7 +2,7 @@ import type {
   SubmitWritingInput,
   UserWordDto,
   WritingResultDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 import { request } from './request'
 
 /** 提交一次拼写测试。后端判断是否为有效掌握尝试、7 天间隔、连续 3 次 */

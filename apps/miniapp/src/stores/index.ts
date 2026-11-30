@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { CreateWordInput, WordDto } from '@englis-vocabulary/shared'
+import type { CreateWordInput, WordDto } from '@english-vocabulary/shared'
 import { createWord, listWords } from '@/api/words'
 
 export const useWordStore = defineStore('word', () => {

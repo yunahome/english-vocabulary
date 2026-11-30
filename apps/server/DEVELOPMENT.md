@@ -309,7 +309,7 @@ pnpm dev          # nest start --watch，改 .ts 自动重启
 ```bash
 # 在仓库根目录
 pnpm typecheck                                   # 前后端类型检查
-pnpm --filter @englis-vocabulary/server test     # 后端单测（20 项）
+pnpm --filter @english-vocabulary/server test     # 后端单测（20 项）
 pnpm test:e2e                                    # 端到端测试（49 项，需后端在跑）
 
 # 或在 apps/server 目录
@@ -367,7 +367,7 @@ model WordSense {
 
 | 变量 | 作用 | 示例 |
 |---|---|---|
-| `DATABASE_URL` | PostgreSQL 连接串 | `postgresql://postgres:***@localhost:5432/englis_vocabulary?...` |
+| `DATABASE_URL` | PostgreSQL 连接串 | `postgresql://postgres:***@localhost:5432/english_vocabulary?...` |
 | `AUTH_TOKEN_SECRET` | token 签名密钥 | 高强度随机串 |
 | `WECHAT_APP_SECRET` | 微信登录凭证 | 小程序后台获取 |
 | `API_PREFIX` | 全局路由前缀，默认 `api` | `api` |
@@ -423,7 +423,7 @@ model WordSense {
 pip install "edge-tts>=7.3.1"           # 旧版在 2026-10 微软改令牌后会 403
 python3 scripts/gen-audio.py --limit 5  # 冒烟测试
 python3 scripts/gen-audio.py            # 全量 1079 词，断点续传
-pnpm --filter @englis-vocabulary/server prisma:backfill-audio  # 回填 URL
+pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 回填 URL
 ```
 
 产物在 `data/audio/*.mp3`（约 12MB，已 gitignore，可随时重建），`manifest.json` 记录 word→文件名映射。脚本支持 `--force` 重生成、`--voice` 换音色、`--rate` 调语速。

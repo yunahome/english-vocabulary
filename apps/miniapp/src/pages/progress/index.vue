@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import type { HomeSummaryDto, StageDto, UserStageDto } from '@englis-vocabulary/shared'
+import type { HomeSummaryDto, StageDto, UserStageDto } from '@english-vocabulary/shared'
 import { getHomeSummary } from '@/api/home'
 import { getStages } from '@/api/catalog'
 import { getUserStages } from '@/api/progress'

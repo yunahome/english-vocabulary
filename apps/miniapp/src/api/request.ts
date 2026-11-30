@@ -1,4 +1,4 @@
-import type { ApiResponse } from '@englis-vocabulary/shared'
+import type { ApiResponse } from '@english-vocabulary/shared'
 import { clearAuthToken, getAuthToken } from '@/utils/auth-storage'
 
 type RequestMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'

@@ -6,7 +6,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator'
-import type { SubmitWritingInput } from '@englis-vocabulary/shared'
+import type { SubmitWritingInput } from '@english-vocabulary/shared'
 
 export class SubmitWritingDto implements SubmitWritingInput {
   @IsString()

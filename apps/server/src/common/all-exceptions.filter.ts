@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
-import type { ApiResponse } from '@englis-vocabulary/shared'
+import type { ApiResponse } from '@english-vocabulary/shared'
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {

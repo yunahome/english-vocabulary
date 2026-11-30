@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { HomeSummaryDto } from '@englis-vocabulary/shared'
+import type { HomeSummaryDto } from '@english-vocabulary/shared'
 import { getHomeSummary } from '@/api/home'
 import { useLearningStore } from '@/stores/learning'
 import { useUserStore } from '@/stores/user'

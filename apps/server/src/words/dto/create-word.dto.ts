@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
-import type { CreateWordInput } from '@englis-vocabulary/shared'
+import type { CreateWordInput } from '@english-vocabulary/shared'
 
 export class CreateWordDto implements CreateWordInput {
   @IsString()

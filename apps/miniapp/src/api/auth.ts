@@ -1,4 +1,4 @@
-import type { AuthSessionDto, UserDto } from '@englis-vocabulary/shared'
+import type { AuthSessionDto, UserDto } from '@english-vocabulary/shared'
 import { request } from './request'
 
 export function loginWithWechat(

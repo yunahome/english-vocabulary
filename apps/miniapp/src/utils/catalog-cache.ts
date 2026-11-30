@@ -1,4 +1,4 @@
-import type { WordWithSensesDto } from '@englis-vocabulary/shared'
+import type { WordWithSensesDto } from '@english-vocabulary/shared'
 import { getCatalogWords } from '@/api/catalog'
 
 // v3：词表新增发音 URL（pronunciationUrl），升级 key 让旧缓存（发音为空）自然失效

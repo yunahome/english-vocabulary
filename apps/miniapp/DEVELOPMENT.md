@@ -15,7 +15,7 @@
 | 状态 | Pinia 2 | 相当于 React 的 zustand |
 | 语言 | TypeScript 4.9 | 比后端的 5.4 旧，注意语法兼容 |
 | 样式 | `uni.scss` + rpx 单位 | rpx 是小程序响应式单位，750rpx = 屏宽 |
-| 类型共享 | `@englis-vocabulary/shared` | 前后端共用 DTO 定义，改类型两边都受影响 |
+| 类型共享 | `@english-vocabulary/shared` | 前后端共用 DTO 定义，改类型两边都受影响 |
 
 ### uni-app 和纯 Vue 的三个关键差异
 

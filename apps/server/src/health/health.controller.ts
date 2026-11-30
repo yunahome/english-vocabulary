@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common'
-import type { HealthDto } from '@englis-vocabulary/shared'
+import type { HealthDto } from '@english-vocabulary/shared'
 import { Public } from '../auth/auth.decorators'
 
 @Public()

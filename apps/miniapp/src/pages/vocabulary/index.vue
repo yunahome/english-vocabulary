@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { UserWordDto, WordWithSensesDto } from '@englis-vocabulary/shared'
+import type { UserWordDto, WordWithSensesDto } from '@english-vocabulary/shared'
 import { getCatalogWordsCached } from '@/utils/catalog-cache'
 import { getUserWords, markForgotten } from '@/api/learning'
 import { useUserStore } from '@/stores/user'

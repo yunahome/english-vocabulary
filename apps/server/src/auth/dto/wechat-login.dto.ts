@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
-import type { WechatLoginInput } from '@englis-vocabulary/shared'
+import type { WechatLoginInput } from '@english-vocabulary/shared'
 
 export class WechatLoginDto implements WechatLoginInput {
   @IsString()

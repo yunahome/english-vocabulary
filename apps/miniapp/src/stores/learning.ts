@@ -4,7 +4,7 @@ import type {
   DailyTaskDto,
   WordWithSensesDto,
   WritingResultDto,
-} from '@englis-vocabulary/shared'
+} from '@english-vocabulary/shared'
 import { useUserStore } from './user'
 import { ApiError } from '@/api/request'
 import { getCatalogWordsCached } from '@/utils/catalog-cache'
