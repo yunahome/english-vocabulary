@@ -40,8 +40,9 @@ function findAudioDir(): string {
 /**
  * 单词发音音频只读接口。
  *
- * 数据库 pronunciationUrl 存相对路径 `/audio/xxx.mp3`，
- * 前端拼接 API 域名（去掉 /api 前缀）得到完整 URL。
+ * 数据库 pronunciationUrl 存 API 相对路径 `/audio/xxx.mp3`；
+ * 本 Controller 挂全局前缀后实际路由是 `/api/audio/xxx.mp3`。
+ * 前端拼完整的 VITE_API_BASE_URL（含 /api）得到可播放 URL。
  * 生产切 COS 时只需改前端 VITE_AUDIO_BASE_URL，不用动数据库。
  */
 @Public()

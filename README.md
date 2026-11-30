@@ -13,9 +13,10 @@
 - PRD 第 14 章 MVP 17 项**全部实现**；补掌握模式已有独立入口。
 - **课程词库 1079 个必学词义**，来自「小学英语词汇图解+联想记忆法」基准词表，经过六项清洗（词性英文化、音标统一、列改名、例句翻译归位、英文释义补齐、中文释义去重）并按基准词表过滤。Elementary 阶段 1 个 Unit / 11 个 Level，每关 100 词。
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
-- 验证：**单测 18/18、E2E 49/49**，typecheck 与 build 通过。
+- **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。
+- 验证：**单测 20/20、E2E 52/52**，typecheck 与 build 通过。
 
-后续（未接入）：发音音频与腾讯云 COS、学习提醒、云端部署。
+后续（未接入）：学习提醒、云端部署。
 
 完整产品需求见根目录 `prd.md`（V1.2），UI 设计稿对应 `docs/UI-Specification.md`。
 
@@ -84,7 +85,7 @@ english-vocabulary/
 │   ├── enrichment/                   # 墨典 1532 词完整资料（Excel + JSON）
 │   └── integration/                  # 两份资料整合清洗 → 最终 1079 词表
 ├── scripts/
-│   ├── e2e-test.py                   # 端到端测试（49 项）
+│   ├── e2e-test.py                   # 端到端测试（52 项）
 │   ├── import-pdf-words.py           # PDF 提取文本 → 清洗 JSON
 │   ├── clean-integration.py          # 整合表六项清洗
 │   └── check-enrichment.py           # 资料质量检查
@@ -185,7 +186,7 @@ pnpm db:migrate
 
 # 5. 导入最终词表（1079 词，含资料与 sortOrder）
 pnpm db:seed
-pnpm --filter @englis-vocabulary/server prisma:import-final
+pnpm --filter @english-vocabulary/server prisma:import-final
 
 # 6. 一条命令同时启动后端（:3000）与小程序 watch
 pnpm dev
@@ -206,7 +207,7 @@ PGlite 在 `database/.pglite/` 保存数据，通过 PostgreSQL 协议暴露 543
 ```bash
 # 终端 1：首次启动（自动建表 + 写入课程数据）
 pnpm db:local:init
-pnpm --filter @englis-vocabulary/server prisma:import-final
+pnpm --filter @english-vocabulary/server prisma:import-final
 
 # 终端 2：启动前后端
 pnpm dev
@@ -227,8 +228,8 @@ curl http://localhost:3000/api/catalog/stages   # 需登录态
 **端到端测试**（需后端已在 3000 端口运行）：
 
 ```bash
-pnpm test:e2e                                    # 49 项
-pnpm --filter @englis-vocabulary/server test     # 单测 18 项
+pnpm test:e2e                                    # 52 项
+pnpm --filter @english-vocabulary/server test     # 单测 20 项
 pnpm typecheck
 ```
 
@@ -253,19 +254,21 @@ pnpm dev:server     # 只启动 NestJS（watch）
 pnpm dev:miniapp    # 只启动 uni-app 小程序（watch）
 pnpm build          # 构建后端与小程序
 pnpm typecheck      # 前后端类型检查
-pnpm test:e2e       # 端到端测试（49 项，需后端在 3000 端口运行）
-pnpm --filter @englis-vocabulary/server test  # 后端单测（18 项）
+pnpm test:e2e       # 端到端测试（52 项，需后端在 3000 端口运行）
+pnpm --filter @english-vocabulary/server test  # 后端单测（20 项）
 pnpm db:generate    # 重新生成 Prisma Client
 pnpm db:migrate     # 开发期迁移并生成 migration
 pnpm db:deploy      # 应用现有 migration（生产环境）
 pnpm db:seed        # 写入 5 阶段 + 100 基础词（幂等）
-pnpm --filter @englis-vocabulary/server prisma:import-final  # 全量导入最终 1079 词表
+pnpm --filter @english-vocabulary/server prisma:import-final  # 全量导入最终 1079 词表
 python3 scripts/gen-audio.py                # 用 edge-tts 批量生成 1079 个发音（需 pip install edge-tts>=7.3.1）
-pnpm --filter @englis-vocabulary/server prisma:backfill-audio  # 把 /audio/xxx.mp3 回填到词表与数据库
+pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 把 /audio/xxx.mp3 回填到词表与数据库
+python3 scripts/upload-audio-to-cos.py --dry-run  # 预演 COS 上传（需 pip install cos-python-sdk-v5 + 4 个环境变量）
+python3 scripts/upload-audio-to-cos.py       # 真机发布前：把 1079 个 mp3 传到 COS
 pnpm db:up / db:down  # 启动 / 停止 PostgreSQL 容器
 ```
 
-H5 预览：`pnpm --filter @englis-vocabulary/miniapp dev:h5 -- --port 8081`。H5 的 `rpx` 换算与微信真机不同，只用于冒烟检查，**UI 还原度以微信开发者工具为准**。
+H5 预览：`pnpm --filter @english-vocabulary/miniapp dev:h5 -- --port 8081`。H5 的 `rpx` 换算与微信真机不同，只用于冒烟检查，**UI 还原度以微信开发者工具为准**。
 
 ## 关键实现说明
 
@@ -283,8 +286,14 @@ H5 预览：`pnpm --filter @englis-vocabulary/miniapp dev:h5 -- --port 8081`。H
 - **自定义导航栏**：Home、学习流程页与 Vocabulary / Progress / Profile 使用 `navigationStyle: custom`。
 - **端口冲突**：`EADDRINUSE port 3000` 表示已有后端在跑，不要重复启动。
 - **数据库配置**：根目录 `.env` 的 `DATABASE_URL` 中 `pgbouncer=true&connection_limit=1` 为兼容 PGlite 添加，对真实 PostgreSQL 无副作用。数据存于 Docker 卷 `database_postgres_data`，`pnpm db:down` 只停容器、不删数据。
-- **发音素材**：`pronunciationUrl` 为空，接入音频地址与播放器即可生效。
-- **提交状态**：本地 `main` 与 `origin/main` 一致，工作区干净。
+- **发音素材（本地/模拟器）**：1079 个 mp3 在 `data/audio/`，后端 `/api/audio/:filename` 提供，前端 `resolveAudioUrl()` 拼 `VITE_API_BASE_URL` 播放。音频 13MB 不进小程序包（编译产物仅 848KB）。
+- **真机发布（COS）**：
+  1. 腾讯云开通 COS，建桶（**公有读私有写**），`pip install cos-python-sdk-v5`
+  2. 设 4 个环境变量 `COS_SECRET_ID` / `COS_SECRET_KEY` / `COS_BUCKET` / `COS_REGION`，跑 `python3 scripts/upload-audio-to-cos.py --dry-run` 预演、`python3 scripts/upload-audio-to-cos.py` 上传
+  3. 小程序后台 → 开发管理 → 开发设置 → **downloadFile 合法域名** 加入脚本输出的 `https://<bucket>.cos.<region>.myqcloud.com`（真机必配，否则静音）
+  4. `apps/miniapp/.env` 设 `VITE_AUDIO_BASE_URL=https://<bucket>.cos.<region>.myqcloud.com`，重新编译
+  5. 后端 API 域名也需为公网 HTTPS 并配合法域名（当前 `localhost` 只在模拟器有效）
+- **提交状态**：本地领先远端 2 个提交未推送（详见仓库 git log），推送需有效 GitHub 凭证。
 
 ## 文档索引
 

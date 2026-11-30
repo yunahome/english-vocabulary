@@ -22,3 +22,6 @@ apps/miniapp/project.private.config.json
 apps/server/dist/
 database/pgdata/
 database/.pglite/
+
+__pycache__/
+*.pyc
