@@ -135,6 +135,32 @@ export const useLearningStore = defineStore('learning', () => {
       .filter((item): item is StudyItem => item !== null)
   }
 
+  /**
+   * 用最新词库刷新快照队列里的「单词级素材」（发音/图片/音标）。
+   * 断点快照里存的是 StudyItem 全量数据，若快照生成时发音 URL 还是空的，
+   * 直接恢复会一直提示「发音素材待接入」。这里按 wordSenseId 反查最新词库补齐，
+   * 词义字段（definition/example 等）保留快照值，避免影响正在进行的拼写答案。
+   */
+  async function refreshStudyItemsMedia(items: StudyItem[]): Promise<StudyItem[]> {
+    if (items.length === 0) return items
+    const words = await getCatalogWordsCached()
+    const lookup = new Map<string, WordWithSensesDto>()
+    for (const word of words) {
+      for (const sense of word.senses) lookup.set(sense.id, word)
+    }
+    return items.map((item) => {
+      const word = lookup.get(item.wordSenseId)
+      if (!word) return item
+      return {
+        ...item,
+        pronunciationUrl: word.pronunciationUrl || item.pronunciationUrl,
+        phonetic: word.phonetic || item.phonetic,
+        image: resolveWordImage(word.word, word.imageUrl),
+        heroImage: resolveWordHeroImage(word.word, word.imageUrl),
+      }
+    })
+  }
+
   /** Fisher-Yates 洗牌：只打乱当前批次内的呈现顺序，不改动数据库 sortOrder */
   function shuffleBatch<T>(items: T[]): T[] {
     const arr = [...items]
@@ -251,12 +277,17 @@ export const useLearningStore = defineStore('learning', () => {
     ) {
       return null
     }
-    queue.value = session.queue
-    index.value = Math.min(Math.max(session.index ?? 0, 0), Math.max(session.queue.length - 1, 0))
-    newQueue.value = session.newQueue
+    // 快照里的发音/图片可能是旧值（如加音频前生成的快照），用最新词库补齐
+    const [freshQueue, freshNewQueue] = await Promise.all([
+      refreshStudyItemsMedia(session.queue),
+      refreshStudyItemsMedia(session.newQueue),
+    ])
+    queue.value = freshQueue
+    index.value = Math.min(Math.max(session.index ?? 0, 0), Math.max(freshQueue.length - 1, 0))
+    newQueue.value = freshNewQueue
     newIndex.value = Math.min(
       Math.max(session.newIndex ?? 0, 0),
-      Math.max(session.newQueue.length - 1, 0),
+      Math.max(freshNewQueue.length - 1, 0),
     )
     countedNewWordIds.value = session.countedNewWordIds
     pendingTenWordPrompt.value = Boolean(session.pendingTenWordPrompt)
