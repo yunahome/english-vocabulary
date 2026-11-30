@@ -85,11 +85,17 @@ export async function completeLevelIfReady(
     orderBy: { sortOrder: 'asc' },
   })
   if (next) {
-    await tx.userLevel.upsert({
+    const nextProgress = await tx.userLevel.findUnique({
       where: { userId_levelId: { userId, levelId: next.id } },
-      create: { userId, levelId: next.id, status: 'available' },
-      update: { status: 'available' },
     })
+    // 绝不把已完成的关卡降级回 available（乱序完成时可能发生）
+    if (!nextProgress || nextProgress.status === 'locked') {
+      await tx.userLevel.upsert({
+        where: { userId_levelId: { userId, levelId: next.id } },
+        create: { userId, levelId: next.id, status: 'available' },
+        update: { status: 'available' },
+      })
+    }
   }
   return true
 }

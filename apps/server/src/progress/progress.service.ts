@@ -207,6 +207,10 @@ export class ProgressService {
       where: { userId_learningDate: { userId, learningDate } },
     })
 
+    // 查询历史/未来日期是纯读取：绝不生成任务、不写汇总记录。
+    // 上面的注释「查询历史日期只做读取」必须通过这条早退真正兑现。
+    if (!isToday) return this.toDailyTasksResult(userId, learningDate, learning)
+
     const dueWords = await this.prisma.userWord.findMany({
       where: {
         userId,
@@ -220,15 +224,33 @@ export class ProgressService {
     if (isToday) {
       // 新词批次要延续：用户昨天没学完的 10 个词，今天应该继续学同一批，
       // 而不是删掉后重新推送（那样会永远停在前 10 个词）。
-      await this.prisma.dailyTask.updateMany({
+      const staleNewTasks = await this.prisma.dailyTask.findMany({
         where: {
           userId,
           taskType: 'new',
           taskStatus: 'pending',
           learningDate: { lt: today },
         },
-        data: { learningDate: today },
+        select: { id: true, wordSenseId: true },
       })
+      for (const stale of staleNewTasks) {
+        // 今天若已有同词义的新词任务，删除旧的那条，避免迁移触发 P2002
+        const conflict = await this.prisma.dailyTask.findUnique({
+          where: {
+            userId_learningDate_wordSenseId_taskType: {
+              userId, learningDate: today, wordSenseId: stale.wordSenseId, taskType: 'new',
+            },
+          },
+        })
+        if (conflict) {
+          await this.prisma.dailyTask.delete({ where: { id: stale.id } })
+        } else {
+          await this.prisma.dailyTask.update({
+            where: { id: stale.id },
+            data: { learningDate: today },
+          })
+        }
+      }
       // 复习任务则相反：按到期时间每天重新生成，清掉历史未完成的避免堆积。
       await this.prisma.dailyTask.deleteMany({
         where: {
@@ -322,11 +344,20 @@ export class ProgressService {
       })
     }
 
+    return this.toDailyTasksResult(userId, learningDate, learning)
+  }
+
+  /** 组装每日任务响应（只读，供正常返回与历史日期早退共用） */
+  private async toDailyTasksResult(
+    userId: string,
+    learningDate: Date,
+    learning: { id: string; newWordCount: number; reviewWordCount: number; masteredCount: number;
+      isDailyMinimumCompleted: boolean; sessionStatus: string; lastLearningPosition: string | null } | null,
+  ): Promise<DailyTasksResultDto> {
     const tasks = await this.prisma.dailyTask.findMany({
       where: { userId, learningDate },
       orderBy: { sequence: 'asc' },
     })
-
     return {
       date: learningDate.toISOString().slice(0, 10),
       learning: {

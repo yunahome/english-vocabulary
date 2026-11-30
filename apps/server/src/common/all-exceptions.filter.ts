@@ -32,10 +32,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? messages.join('; ')
           : messages ?? message
       }
-    } else if (
-      exception instanceof Prisma.PrismaClientInitializationError ||
-      exception instanceof Prisma.PrismaClientKnownRequestError
-    ) {
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      // 已知请求错误大多是 4xx 逻辑错误，不能一律当数据库连不上
+      if (exception.code === 'P2002') {
+        status = HttpStatus.CONFLICT
+        message = '数据冲突：记录已存在'
+      } else if (exception.code === 'P2025') {
+        status = HttpStatus.NOT_FOUND
+        message = '记录不存在'
+      } else if (exception.code === 'P2003') {
+        status = HttpStatus.BAD_REQUEST
+        message = '关联数据不存在'
+      } else {
+        status = HttpStatus.BAD_REQUEST
+        message = '数据处理失败'
+      }
+    } else if (exception instanceof Prisma.PrismaClientInitializationError) {
       status = HttpStatus.SERVICE_UNAVAILABLE
       message = '数据库连接失败，请确认 PostgreSQL 已启动且 DATABASE_URL 正确'
     } else if (exception instanceof Error) {

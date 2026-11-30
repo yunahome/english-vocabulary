@@ -6,6 +6,7 @@ import type {
   WritingResultDto,
 } from '@englis-vocabulary/shared'
 import { useUserStore } from './user'
+import { ApiError } from '@/api/request'
 import { getCatalogWordsCached } from '@/utils/catalog-cache'
 import { getDueReviews, submitWriting } from '@/api/learning'
 import { completeDailyTask, getDailyTasks, saveLearningSession } from '@/api/progress'
@@ -68,6 +69,8 @@ export const useLearningStore = defineStore('learning', () => {
   const isRetryMode = ref(false)
   /** 已完成过的新词 ID，避免同一词重试时重复计入每日新词数 */
   const countedNewWordIds = ref<string[]>([])
+  /** 提交拼写成功但「完成任务」失败的 taskId：只重试任务完成，不重学词（避免重复 WritingRecord） */
+  const failedTaskIds = ref<string[]>([])
   /** 完成第 10/20/30... 个新词后，等用户点 Continue 时弹出询问 */
   const pendingTenWordPrompt = ref(false)
   const showTenWordModal = ref(false)
@@ -293,7 +296,11 @@ export const useLearningStore = defineStore('learning', () => {
   /** 进入复习页：有到期复习就复习，否则用关卡词做「首次独立拼写练习」。
    *  首次练习同样写入 WritingRecord，7 天后自然进入复习队列，数据闭环成立。 */
   async function startReview(id: string): Promise<LearningPhase> {
-    if (phase.value === 'review' && queue.value.length > 0) return phase.value
+    if (phase.value === 'review' && queue.value.length > 0) {
+      // 401 重登后 userId 可能已变，早退时也要同步，避免断点快照写旧 ID
+      userId.value = id
+      return phase.value
+    }
     userId.value = id
     loading.value = true
     error.value = ''
@@ -341,9 +348,9 @@ export const useLearningStore = defineStore('learning', () => {
       result = await submitWriting(payload)
     } catch (err) {
       // 学习途中 token 过期：request.ts 已清 token 并通知 user store，
-      // 这里重新登录一次后自动重试当前题，避免用户卡在输入框反复 401。
-      if (err instanceof Error && err.message.includes('401')) {
-        await useUserStore().ensureUser()
+      // 这里重新登录并同步 userId（否则断点快照会写入旧 userId），重试当前题。
+      if (err instanceof ApiError && err.status === 401) {
+        userId.value = await useUserStore().ensureUser()
         result = await submitWriting(payload)
       } else {
         throw err
@@ -354,30 +361,26 @@ export const useLearningStore = defineStore('learning', () => {
     if (isCorrect) {
       stats.value.correct += 1
       if (phase.value === 'review' && item.isReview) stats.value.reviewed += 1
-      // PRD 5.3：同一个新词只计一次；答错后重试答对仍算首次完成该词
-      if (
-        phase.value === 'writing' &&
-        !item.isReview &&
-        !countedNewWordIds.value.includes(item.wordSenseId)
-      ) {
-        countedNewWordIds.value.push(item.wordSenseId)
-        stats.value.newWords += 1
-        if (stats.value.newWords % TEN_WORD_PROMPT_INTERVAL === 0) {
-          pendingTenWordPrompt.value = true
-        }
-      }
       if (result.mastered && !isRetry) stats.value.newlyMastered += 1
       if (
         (phase.value === 'review' && item.isReview) ||
         (phase.value === 'writing' && !item.isReview)
       ) {
         const taskDone = await completeMatchingTask(item)
-        if (!taskDone && !item.isReview) {
-          // 任务完成失败：回退新词计数，让 continueLearning 重新拉到这个词再试，
-          // 否则服务端 newWordCount 永久少一个而前端以为已学过。
-          const idx = countedNewWordIds.value.indexOf(item.wordSenseId)
-          if (idx >= 0) countedNewWordIds.value.splice(idx, 1)
-          stats.value.newWords = Math.max(0, stats.value.newWords - 1)
+        if (taskDone) {
+          // 任务成功后才计数，保证计数与服务端任务状态一致；
+          // 失败时只记下 taskId 供后续重试，不重学词（避免重复 WritingRecord）。
+          if (
+            phase.value === 'writing' &&
+            !item.isReview &&
+            !countedNewWordIds.value.includes(item.wordSenseId)
+          ) {
+            countedNewWordIds.value.push(item.wordSenseId)
+            stats.value.newWords += 1
+            if (stats.value.newWords % TEN_WORD_PROMPT_INTERVAL === 0) {
+              pendingTenWordPrompt.value = true
+            }
+          }
         }
       }
     } else {
@@ -406,7 +409,9 @@ export const useLearningStore = defineStore('learning', () => {
       dailyTasks.value = result.tasks
       return true
     } catch {
-      // 任务完成失败：返回 false，由 checkAnswer 回退计数
+      // 记录失败任务，由 continueLearning 只重试「完成任务」这一步，
+      // 不把词重新推进学习队列（否则 submitWriting 会重复写 WritingRecord）
+      if (!failedTaskIds.value.includes(task.id)) failedTaskIds.value.push(task.id)
       return false
     }
   }
@@ -516,6 +521,19 @@ export const useLearningStore = defineStore('learning', () => {
   async function continueLearning(): Promise<LearningPhase> {
     try {
       showTenWordModal.value = false
+      // 先重试之前失败的任务完成请求（只重试任务，不重学词）
+      if (failedTaskIds.value.length > 0) {
+        const retryIds = [...failedTaskIds.value]
+        for (const taskId of retryIds) {
+          try {
+            const result = await completeDailyTask(taskId)
+            dailyTasks.value = result.tasks
+            failedTaskIds.value = failedTaskIds.value.filter((id) => id !== taskId)
+          } catch {
+            // 仍失败则保留，下次继续重试
+          }
+        }
+      }
       if (newIndex.value < newQueue.value.length - 1) {
         newIndex.value += 1
         phase.value = 'new'
@@ -574,6 +592,7 @@ export const useLearningStore = defineStore('learning', () => {
     feedback.value = null
     isRetryMode.value = false
     countedNewWordIds.value = []
+    failedTaskIds.value = []
     pendingTenWordPrompt.value = false
     showTenWordModal.value = false
     remediationMode.value = false

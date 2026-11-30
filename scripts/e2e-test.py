@@ -403,6 +403,9 @@ await p.$disconnect()}})()"""],
         check('按历史日期查询每日任务返回该日独立数据',
               st == 200 and b['data']['date'].startswith('2020-01-01'),
               f"status={st} date={b.get('data',{}).get('date') if st==200 else b}")
+        check('查询历史日期是纯读取，不会写入任务',
+              st == 200 and len(b['data']['tasks']) == 0,
+              f"tasks={len(b['data']['tasks']) if st==200 else '-'}")
         today_after = ok('/progress/daily-tasks', tok)
         pending_after = len([t for t in today_after['tasks'] if t['taskStatus'] != 'completed'])
         check('查询历史日期不会清空今日待办任务',

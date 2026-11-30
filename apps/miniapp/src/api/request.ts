@@ -11,6 +11,17 @@ interface RequestOptions<TData> {
 
 const DEFAULT_BASE_URL = 'http://localhost:3000/api'
 
+/** 携带 HTTP 状态码的请求错误，避免用 message 字符串猜状态码 */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 /** 401 全局回调：由 user store 注册，用于清掉内存中的登录态，让下次 ensureUser 重新登录 */
 let onUnauthorized: (() => void) | null = null
 export function setUnauthorizedHandler(handler: () => void): void {
@@ -51,7 +62,7 @@ export function request<TResponse, TData = unknown>(
           clearAuthToken()
           onUnauthorized?.()
         }
-        reject(new Error(body?.message || `请求失败：HTTP ${res.statusCode}`))
+        reject(new ApiError(res.statusCode, body?.message || `请求失败：HTTP ${res.statusCode}`))
       },
       fail: (error) => {
         reject(new Error(error.errMsg || '网络请求失败'))
