@@ -113,6 +113,7 @@ english-vocabulary/
 - `/api/progress/*`：阶段/关卡进度、每日任务生成与完成、断点保存
 - `GET /api/home/summary`：首页一次性聚合数据
 - `GET /api/words`：词库查询（需登录；运行时写词接口已移除，课程词由脚本管理）
+- `GET /api/audio/:filename`：单词发音音频流（公开，支持 Range；文件名只允许 `[a-z0-9-].mp3`）
 
 统一响应结构、DTO 校验、全局异常处理、CORS。`/api/users` 模块已移除（存在伪造用户风险）。
 
@@ -259,6 +260,8 @@ pnpm db:migrate     # 开发期迁移并生成 migration
 pnpm db:deploy      # 应用现有 migration（生产环境）
 pnpm db:seed        # 写入 5 阶段 + 100 基础词（幂等）
 pnpm --filter @englis-vocabulary/server prisma:import-final  # 全量导入最终 1079 词表
+python3 scripts/gen-audio.py                # 用 edge-tts 批量生成 1079 个发音（需 pip install edge-tts>=7.3.1）
+pnpm --filter @englis-vocabulary/server prisma:backfill-audio  # 把 /audio/xxx.mp3 回填到词表与数据库
 pnpm db:up / db:down  # 启动 / 停止 PostgreSQL 容器
 ```
 

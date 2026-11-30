@@ -173,6 +173,7 @@ Stage 5 / Unit 1 / Level 11（每关 100 词，最后一关 79 词）
 |---|---|---|
 | GET | `/api/health` | 健康检查，数据库挂了也能返回 ok |
 | POST | `/api/auth/wechat/login` | 微信登录，body 带 `code` 和可选 `timezone` |
+| GET | `/api/audio/:filename` | 单词发音音频流（文件在 `data/audio/`，支持 Range） |
 
 ### 4.2 需要 token 的接口
 
@@ -412,7 +413,38 @@ model WordSense {
 
 ---
 
-## 九、部署相关（当前未做，供参考）
+## 九、单词发音音频
+
+### 9.1 生成流程
+
+音频用 `edge-tts`（微软 Edge 朗读通道，免费、无需 API Key）批量预生成，不在运行时合成。
+
+```bash
+pip install "edge-tts>=7.3.1"           # 旧版在 2026-10 微软改令牌后会 403
+python3 scripts/gen-audio.py --limit 5  # 冒烟测试
+python3 scripts/gen-audio.py            # 全量 1079 词，断点续传
+pnpm --filter @englis-vocabulary/server prisma:backfill-audio  # 回填 URL
+```
+
+产物在 `data/audio/*.mp3`（约 12MB，已 gitignore，可随时重建），`manifest.json` 记录 word→文件名映射。脚本支持 `--force` 重生成、`--voice` 换音色、`--rate` 调语速。
+
+### 9.2 URL 约定
+
+- 数据库 `Word.pronunciationUrl` 存**相对路径** `/audio/apple.mp3`
+- 后端 `GET /api/audio/apple.mp3` 返回音频流（公开接口，支持 Range）
+- 前端 `utils/audio.ts` 的 `resolveAudioUrl()` 拼成完整 URL：优先 `VITE_AUDIO_BASE_URL`，否则从 `VITE_API_BASE_URL` 去掉 `/api`
+
+这样设计的好处：本地开发零配置；生产切 COS 时只需配 `VITE_AUDIO_BASE_URL`，不用动数据库和后端。
+
+### 9.3 常见坑
+
+- 文件名只允许 `[a-z0-9-]+.mp3`，`the Terracotta Army` 会被转成 `the-terracotta-army.mp3`
+- 音频文件不入库，换机器后要重新生成（或从备份恢复）
+- `edge-tts` 是非官方通道，无 SLA；商业化项目建议改用 Azure TTS F0 免费档
+
+---
+
+## 十、部署相关（当前未做，供参考）
 
 现在后端跑在你本机，数据库在 Docker。真要上线：
 
@@ -432,7 +464,7 @@ model WordSense {
 
 ---
 
-## 十、给前端的阅读建议
+## 十一、给前端的阅读建议
 
 如果想快速上手，按这个顺序读：
 

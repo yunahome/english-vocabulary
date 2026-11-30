@@ -10,6 +10,7 @@ import { CatalogModule } from './catalog/catalog.module'
 import { LearningModule } from './learning/learning.module'
 import { ProgressModule } from './progress/progress.module'
 import { AuthModule } from './auth/auth.module'
+import { AudioModule } from './audio/audio.module'
 
 /** 从当前目录逐级向上查找 .env，兼容任意启动目录（pnpm dev / node dist / tsx 直跑） */
 function findEnvFiles(): string[] {
@@ -41,6 +42,7 @@ function findEnvFiles(): string[] {
     PrismaModule,
     HealthModule,
     AuthModule,
+    AudioModule,
     HomeModule,
     WordsModule,
     CatalogModule,

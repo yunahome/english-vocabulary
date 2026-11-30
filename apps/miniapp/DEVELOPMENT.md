@@ -391,7 +391,17 @@ redirectToPhase(phase) 跳到正确页面
 
 `isLocalImage()` 判断是本地路径还是 http URL，模板里据此选 `<image>` 还是 `<text>`。
 
-### 9.3 Tab 图标
+### 9.3 音频 URL 解析
+
+`utils/audio.ts` 的 `resolveAudioUrl()`：
+
+- 后端 `pronunciationUrl` 存相对路径 `/audio/apple.mp3`
+- 拼成完整 URL：优先 `VITE_AUDIO_BASE_URL`（生产切 COS 时配），否则从 `VITE_API_BASE_URL` 去掉 `/api` 推导
+- 已经是 `http(s)` 的 URL 原样返回，兼容未来直接存完整 URL
+
+学习页 `playAudio()` 用它解析后再 `uni.createInnerAudioContext()` 播放；URL 为空时提示"发音素材待接入"。
+
+### 9.4 Tab 图标
 
 用 `apps/miniapp/scripts/gen-tab-icons.mjs` 生成（4x 超采样 + 降采样抗锯齿）。改图标样式时改脚本重新生成，不要手改 png。
 

@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useLearningStore } from '@/stores/learning'
 import { useUserStore } from '@/stores/user'
 import { getNavMetrics, isLocalImage, redirectToPhase } from '@/utils/nav'
+import { resolveAudioUrl } from '@/utils/audio'
 
 const learning = useLearningStore()
 const userStore = useUserStore()
@@ -40,7 +41,7 @@ onMounted(async () => {
 })
 
 function playAudio() {
-  const url = item.value?.pronunciationUrl
+  const url = resolveAudioUrl(item.value?.pronunciationUrl)
   if (!url) {
     uni.showToast({ title: '发音素材待接入', icon: 'none' })
     return

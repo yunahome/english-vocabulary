@@ -1,0 +1,5 @@
+# edge-tts 生成的音频与日志（约 12MB 二进制，不入库；用 scripts/gen-audio.py 可重建）
+*.mp3
+*.log
+manifest.json
+failures.json
