@@ -147,7 +147,6 @@ export const useLearningStore = defineStore('learning', () => {
     correct: 0,
     wrong: 0,
     newlyMastered: 0,
-    sincePrompt: 0,
   })
 
   const current = computed<StudyItem | null>(() => queue.value[index.value] ?? null)
@@ -381,7 +380,6 @@ export const useLearningStore = defineStore('learning', () => {
       correct: session.stats?.correct ?? 0,
       wrong: session.stats?.wrong ?? 0,
       newlyMastered: session.stats?.newlyMastered ?? 0,
-      sincePrompt: session.stats?.sincePrompt ?? 0,
     }
     answer.value = session.answer ?? ''
     isRetryMode.value = Boolean(session.isRetryMode)
@@ -529,10 +527,10 @@ export const useLearningStore = defineStore('learning', () => {
     const isRetry = isRetryMode.value
 
     const payload = {
-      wordSenseId: item.wordSenseId,
-      inputAnswer: input,
-      isIndependent: true,
-      attemptType: isRetry ? ('immediate_retry' as const) : ('scheduled' as const),
+      wordSenseId: item.wordSenseId, // 哪个词义（不是单词拼写：同名不同义是两个 WordSense）
+      inputAnswer: input, // 用户拼的字符串，只发「事实」，是否正确由后端算
+      isIndependent: true, // 是否独立作答（看提示/答案后拼的算 false）
+      attemptType: isRetry ? ('immediate_retry' as const) : ('scheduled' as const), // scheduled 计入掌握；immediate_retry 不计入（答错后当场重来）
     }
     let result: WritingResultDto
     try {
@@ -841,7 +839,7 @@ export const useLearningStore = defineStore('learning', () => {
     showTenWordModal.value = false
     lastPromptIndex.value = 0
     remediationMode.value = false
-    stats.value = { newWords: 0, reviewed: 0, correct: 0, wrong: 0, newlyMastered: 0, sincePrompt: 0 }
+    stats.value = { newWords: 0, reviewed: 0, correct: 0, wrong: 0, newlyMastered: 0 }
     clearDeferredBreakpoint()
     if (!keepUserId) userId.value = ''
     clearSession()

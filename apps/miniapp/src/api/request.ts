@@ -47,7 +47,7 @@ export function request<TResponse, TData = unknown>(
       data: options.data as Record<string, unknown> | undefined,
       header: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}), // 有 token 才带鉴权头，公开接口（登录/health）不带
       },
       success: (res) => {
         const body = res.data as ApiResponse<TResponse> | undefined

@@ -20,8 +20,6 @@ export interface LearningStats {
   correct: number
   wrong: number
   newlyMastered: number
-  /** 距上次 10 词弹窗已学的新词数，达到 10 触发弹窗后归零 */
-  sincePrompt: number
 }
 
 /**

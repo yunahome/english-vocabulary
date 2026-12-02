@@ -129,9 +129,9 @@ export class LearningService {
 
         // 首次达到掌握标准：当日掌握数 +1，并检查是否可自动解锁下一阶段
         const justMastered =
-          decision.status === 'mastered' &&
-          decision.isValidMasteryAttempt &&
-          current?.status !== 'mastered'
+          decision.status === 'mastered' &&     // 本次判定结果是 mastered
+          decision.isValidMasteryAttempt &&    // 是有效尝试（不是被闸门拦下的）
+          current?.status !== 'mastered'       // 进来之前还没掌握
         if (justMastered) {
           await incrementTodayMastered(tx, userId, now, user.timezone)
         }
