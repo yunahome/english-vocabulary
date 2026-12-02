@@ -11,13 +11,19 @@ import { getCatalogWordsCached } from '@/utils/catalog-cache'
 import { getDueReviews, submitWriting } from '@/api/learning'
 import { completeDailyTask, getDailyTasks, saveLearningSession } from '@/api/progress'
 import {
+  clearDeferredBreakpoint,
   clearLocalSession,
   isResumableSession,
+  loadDeferredBreakpoint,
   loadLocalSession,
   pickNewerSession,
+  saveDeferredBreakpoint,
   saveLocalSession,
 } from '@/utils/learning-session'
-import type { LearningSession } from '@/utils/learning-session'
+import type {
+  DeferredBreakpoint,
+  LearningSession,
+} from '@/utils/learning-session'
 import { resolveWordHeroImage, resolveWordImage } from '@/utils/nav'
 
 export interface StudyItem {
@@ -43,6 +49,66 @@ export type LearningPhase = 'idle' | 'review' | 'new' | 'writing' | 'result'
 
 /** PRD 5.2：每完成 10 个新词询问一次是否继续 */
 export const TEN_WORD_PROMPT_INTERVAL = 10
+
+/**
+ * 判断刚学完的第 N 个新词是否应触发 10 词弹窗（纯函数，便于单测）。
+ * 规则：按词序号判断，凡是 10 的倍数就弹（10/20/30/40/50...）。
+ * 与"从哪个词开始、是否答对、断点恢复"无关——到 50 就一定弹。
+ *
+ * 同时用 lastPromptIndex 去重：同一个序号不重复弹（避免重试、恢复导致反复弹）。
+ */
+export function shouldPromptAtWord(
+  wordNumber: number,
+  lastPromptIndex: number,
+): { prompt: boolean; lastPromptIndex: number } {
+  if (wordNumber <= 0) return { prompt: false, lastPromptIndex }
+  if (wordNumber % TEN_WORD_PROMPT_INTERVAL !== 0) return { prompt: false, lastPromptIndex }
+  if (lastPromptIndex === wordNumber) return { prompt: false, lastPromptIndex }
+  return { prompt: true, lastPromptIndex: wordNumber }
+}
+
+/**
+ * 恢复断点时是否应先切到复习（纯函数，便于单测）。
+ * 规则：断点停在新词/拼写阶段，且存在到期复习时，先复习。
+ */
+export function shouldReviewFirst(
+  resumedPhase: LearningPhase | null,
+  dueCount: number,
+): boolean {
+  if (!resumedPhase) return false
+  if (resumedPhase !== 'new' && resumedPhase !== 'writing') return false
+  return dueCount > 0
+}
+
+/**
+ * 10 词弹窗触发时，是否应先复习再弹（纯函数，便于单测）。
+ * 规则：本词已达 10 的倍数（应弹窗）且存在到期复习 → 先复习，弹窗推迟到复习完成后。
+ */
+export function shouldReviewBeforePrompt(prompt: boolean, dueCount: number): boolean {
+  return prompt && dueCount > 0
+}
+
+/**
+ * 进入新词流程前是否应先复习（纯函数，便于单测）。
+ * 口径与后端 completeDailyTask 一致：当日存在未完成 review 任务时，禁止进入新词。
+ */
+export function hasPendingReview(tasks: Array<{ taskType: string; taskStatus: string }>): boolean {
+  return tasks.some((t) => t.taskType === 'review' && t.taskStatus !== 'completed')
+}
+
+/**
+ * 统一复习口径：到期词 + 今日未完成复习任务，取并集（去重）。
+ * 返回 wordSenseId 列表，作为所有"要不要复习 / 复习什么"场景的唯一数据源。
+ */
+export function collectReviewIds(
+  dueIds: string[],
+  pendingTaskIds: string[],
+): string[] {
+  const set = new Set<string>()
+  for (const id of dueIds) if (id) set.add(id)
+  for (const id of pendingTaskIds) if (id) set.add(id)
+  return [...set]
+}
 
 export interface AnswerFeedback {
   correct: boolean
@@ -74,6 +140,8 @@ export const useLearningStore = defineStore('learning', () => {
   /** 完成第 10/20/30... 个新词后，等用户点 Continue 时弹出询问 */
   const pendingTenWordPrompt = ref(false)
   const showTenWordModal = ref(false)
+  /** 上次弹窗对应的新词序号（1-based），防止同一序号因重试/恢复重复弹 */
+  const lastPromptIndex = ref(0)
   /** PRD 3.3：当前阶段新词学完但仍有未掌握词时进入补掌握模式 */
   const remediationMode = ref(false)
   const stats = ref({
@@ -82,6 +150,7 @@ export const useLearningStore = defineStore('learning', () => {
     correct: 0,
     wrong: 0,
     newlyMastered: 0,
+    sincePrompt: 0,
   })
 
   const current = computed<StudyItem | null>(() => queue.value[index.value] ?? null)
@@ -99,10 +168,23 @@ export const useLearningStore = defineStore('learning', () => {
     newTotal.value > 0 ? Math.round((newIndex.value / newTotal.value) * 100) : 0,
   )
 
-  /** 把 wordSenseId 反查成可展示的词义（后端只给了 ID，用课程词表 join） */
-  async function buildDueItems(id: string): Promise<StudyItem[]> {
+  /**
+   * 统一复习队列：到期词 + 今日未完成复习任务，取并集。
+   * 这是全应用唯一的"要复习什么"数据源：首页锁、断点恢复、10 词弹窗前都用它。
+   * @param id 用户 id
+   * @param ensureTasks 是否需要先刷新当日任务（默认 true；调用方已加载时可传 false）
+   */
+  async function buildDueItems(id: string, ensureTasks = true): Promise<StudyItem[]> {
+    if (ensureTasks) await loadDailyTasks(id)
     const [due, words] = await Promise.all([getDueReviews(), getCatalogWordsCached()])
-    if (due.length === 0) return []
+    const dueIds = due.map((d) => d.wordSenseId)
+    const pendingTaskIds = dailyTasks.value
+      .filter((t) => t.taskType === 'review' && t.taskStatus !== 'completed')
+      .map((t) => t.wordSenseId)
+    const reviewIds = collectReviewIds(dueIds, pendingTaskIds)
+    if (reviewIds.length === 0) return []
+
+    const dueById = new Map(due.map((d) => [d.wordSenseId, d]))
     const lookup = new Map<
       string,
       { sense: WordWithSensesDto['senses'][number]; word: WordWithSensesDto }
@@ -110,11 +192,12 @@ export const useLearningStore = defineStore('learning', () => {
     for (const word of words) {
       for (const sense of word.senses) lookup.set(sense.id, { sense, word })
     }
-    return due
-      .map((item) => {
-        const found = lookup.get(item.wordSenseId)
+    return reviewIds
+      .map((senseId) => {
+        const found = lookup.get(senseId)
         if (!found) return null
         const { sense, word } = found
+        const dueItem = dueById.get(senseId)
         return {
           wordSenseId: sense.id,
           word: word.word,
@@ -127,8 +210,8 @@ export const useLearningStore = defineStore('learning', () => {
           pronunciationUrl: word.pronunciationUrl,
           image: resolveWordImage(word.word, word.imageUrl),
           heroImage: resolveWordHeroImage(word.word, word.imageUrl),
-          correctStreak: item.correctStreak,
-          status: item.status,
+          correctStreak: dueItem?.correctStreak ?? 0,
+          status: dueItem?.status ?? 'learning',
           isReview: true,
         } as StudyItem
       })
@@ -249,6 +332,7 @@ export const useLearningStore = defineStore('learning', () => {
       countedNewWordIds: countedNewWordIds.value,
       pendingTenWordPrompt: pendingTenWordPrompt.value,
       showTenWordModal: showTenWordModal.value,
+      lastPromptIndex: lastPromptIndex.value,
       remediationMode: remediationMode.value,
       stats: { ...stats.value },
       answer: answer.value,
@@ -292,6 +376,7 @@ export const useLearningStore = defineStore('learning', () => {
     countedNewWordIds.value = session.countedNewWordIds
     pendingTenWordPrompt.value = Boolean(session.pendingTenWordPrompt)
     showTenWordModal.value = Boolean(session.showTenWordModal)
+    lastPromptIndex.value = session.lastPromptIndex ?? 0
     remediationMode.value = Boolean(session.remediationMode)
     stats.value = {
       newWords: session.stats?.newWords ?? 0,
@@ -299,12 +384,70 @@ export const useLearningStore = defineStore('learning', () => {
       correct: session.stats?.correct ?? 0,
       wrong: session.stats?.wrong ?? 0,
       newlyMastered: session.stats?.newlyMastered ?? 0,
+      sincePrompt: session.stats?.sincePrompt ?? 0,
     }
     answer.value = session.answer ?? ''
     isRetryMode.value = Boolean(session.isRetryMode)
     feedback.value = session.feedback ?? null
     phase.value = session.phase
     return phase.value
+  }
+
+  /**
+   * 复习优先策略：把当前的新词/拼写断点暂存起来，等复习队列跑完再恢复。
+   * 用独立 storage key，避免复习期间 persistSession 覆盖主快照时丢失。
+   */
+  function deferCurrentBreakpoint(id: string): void {
+    const bp: DeferredBreakpoint = {
+      userId: id,
+      date: sessionDate.value,
+      phase: phase.value === 'writing' ? 'writing' : 'new',
+      newQueue: [...newQueue.value],
+      newIndex: newIndex.value,
+      countedNewWordIds: [...countedNewWordIds.value],
+      pendingTenWordPrompt: pendingTenWordPrompt.value,
+      lastPromptIndex: lastPromptIndex.value,
+      stats: { ...stats.value },
+      savedAt: new Date().toISOString(),
+    }
+    saveDeferredBreakpoint(bp)
+  }
+
+  /**
+   * 复习队列跑完后，恢复被复习打断的新词断点。
+   * 返回 true 表示已恢复（调用方据此决定跳转到新词/拼写页）。
+   */
+  async function restoreDeferredBreakpoint(id: string): Promise<boolean> {
+    const bp = loadDeferredBreakpoint(id, sessionDate.value)
+    if (!bp) return false
+
+    // 断点里的新词队列可能含旧的发音 URL，用最新词库补齐
+    newQueue.value = await refreshStudyItemsMedia(bp.newQueue)
+    newIndex.value = bp.newIndex
+    countedNewWordIds.value = bp.countedNewWordIds
+    pendingTenWordPrompt.value = bp.pendingTenWordPrompt
+    lastPromptIndex.value = bp.lastPromptIndex ?? 0
+    stats.value = { ...bp.stats }
+    clearDeferredBreakpoint()
+    // writing 断点需要重建 queue（learnCurrentWord 的单元素队列），否则 writing 页无当前题
+    if (bp.phase === 'writing') {
+      const item = newQueue.value[newIndex.value]
+      if (item) {
+        queue.value = [item]
+        index.value = 0
+        answer.value = ''
+        feedback.value = null
+        isRetryMode.value = false
+      }
+    }
+    phase.value = bp.phase
+    // 10 词弹窗被复习打断：复习完成后立即弹出，不让用户再点一次 Continue
+    if (pendingTenWordPrompt.value) {
+      pendingTenWordPrompt.value = false
+      showTenWordModal.value = true
+    }
+    persistSession()
+    return true
   }
 
   /** 中途退出：保存当前断点，下次进入继续（PRD 7.2） */
@@ -316,6 +459,7 @@ export const useLearningStore = defineStore('learning', () => {
   /** 结束/重置时清除断点（本地 + 服务端） */
   function clearSession() {
     clearLocalSession()
+    clearDeferredBreakpoint()
     remoteSessionRaw.value = null
     if (userId.value) {
       void saveLearningSession('', 'completed').catch(() => {
@@ -336,15 +480,33 @@ export const useLearningStore = defineStore('learning', () => {
     loading.value = true
     error.value = ''
     try {
-      // PRD 7.2：优先恢复当天的学习断点
+      // PRD 7.2：先恢复当天的学习断点
       const resumed = await restoreSession(id)
-      if (resumed) return resumed
+      if (resumed) {
+        // 复习优先：即使断点停在新词/拼写阶段，只要还有到期复习，就先复习。
+        // 把新词断点暂存起来，复习队列跑完后再恢复（next() 里处理）。
+        if (resumed === 'new' || resumed === 'writing') {
+          const dueItems = await buildDueItems(id, false)
+          if (shouldReviewFirst(resumed, dueItems.length)) {
+            deferCurrentBreakpoint(id)
+            queue.value = dueItems
+            index.value = 0
+            feedback.value = null
+            answer.value = ''
+            isRetryMode.value = false
+            phase.value = 'review'
+            persistSession()
+            return phase.value
+          }
+        }
+        return resumed
+      }
       // 断点不可恢复（无快照 / 跨日）：必须清零昨日残留的统计、计数与弹窗态，
       // 否则今天学几个词就会用昨天的计数提前触发 10 词弹窗，总结数据也错。
       reset(true)
       const dueItems = await buildDueItems(id)
       // PRD 6.1：没有到期复习时直接进入新词学习，不再拿关卡词重复练一遍
-      if (dueItems.length === 0) return await enterNewWords()
+      if (dueItems.length === 0) return await enterNewWordsGuarded()
       queue.value = dueItems
       index.value = 0
       feedback.value = null
@@ -382,6 +544,8 @@ export const useLearningStore = defineStore('learning', () => {
       // 这里重新登录并同步 userId（否则断点快照会写入旧 userId），重试当前题。
       if (err instanceof ApiError && err.status === 401) {
         userId.value = await useUserStore().ensureUser()
+        // 重新登录后服务端任务可能已重建（如跨天），刷新后再继续，避免用失效的 task id
+        await loadDailyTasks(userId.value)
         result = await submitWriting(payload)
       } else {
         throw err
@@ -408,9 +572,6 @@ export const useLearningStore = defineStore('learning', () => {
           ) {
             countedNewWordIds.value.push(item.wordSenseId)
             stats.value.newWords += 1
-            if (stats.value.newWords % TEN_WORD_PROMPT_INTERVAL === 0) {
-              pendingTenWordPrompt.value = true
-            }
           }
         }
       }
@@ -455,7 +616,7 @@ export const useLearningStore = defineStore('learning', () => {
     persistSession()
   }
 
-  /** 当前题目结束，进入下一题；复习队列跑完后进入新词学习 */
+  /** 当前题目结束，进入下一题；复习队列跑完后先恢复被复习打断的新词断点，再进入新词学习 */
   async function next(): Promise<LearningPhase> {
     answer.value = ''
     feedback.value = null
@@ -465,7 +626,12 @@ export const useLearningStore = defineStore('learning', () => {
       persistSession()
       return phase.value
     }
-    return await enterNewWords()
+    // 复习跑完：优先恢复复习前暂存的新词/拼写断点（复习优先策略）
+    if (phase.value === 'review' && userId.value) {
+      const restored = await restoreDeferredBreakpoint(userId.value)
+      if (restored) return phase.value
+    }
+    return await enterNewWordsGuarded()
   }
 
   /** 复习完成，加载关卡新词，进入 New Word 学习页 */
@@ -511,6 +677,29 @@ export const useLearningStore = defineStore('learning', () => {
     }
   }
 
+  /**
+   * 进入新词流程的统一守卫（方案甲）：当日还有未完成 review 任务时，
+   * 先进入复习，复习完再继续新词。口径与后端 completeDailyTask 校验一致，
+   * 避免"学了新词但任务被后端拒绝 → 计数不涨"的污染。
+   */
+  async function enterNewWordsGuarded(): Promise<LearningPhase> {
+    // 统一口径：复习队列 = 到期词 + 今日未完成复习任务（buildDueItems 内部取并集）
+    const items = await buildDueItems(userId.value)
+    if (items.length > 0) {
+      // 注意：这里不是"补掌握模式"，而是"复习未完成挡住新词"，不设 remediationMode
+      remediationMode.value = false
+      queue.value = items
+      index.value = 0
+      feedback.value = null
+      answer.value = ''
+      isRetryMode.value = false
+      phase.value = 'review'
+      persistSession()
+      return phase.value
+    }
+    return await enterNewWords()
+  }
+
   /** New Word 页点「I've Learned This Word」：进入该词的 Writing 拼写测试 */
   function learnCurrentWord() {
     const item = newCurrent.value
@@ -528,7 +717,7 @@ export const useLearningStore = defineStore('learning', () => {
   }
 
   /** Writing 页一题结束：满 10 词先弹窗询问，否则继续下一词或进入总结 */
-  function nextNewWord(): LearningPhase {
+  async function nextNewWord(): Promise<LearningPhase> {
     answer.value = ''
     feedback.value = null
     isRetryMode.value = false
@@ -536,6 +725,32 @@ export const useLearningStore = defineStore('learning', () => {
       pendingTenWordPrompt.value = false
       showTenWordModal.value = true
       persistSession() // 弹窗等待态也要恢复（PRD 5.3）
+      return phase.value // 暂留 Writing 页，等用户选择
+    }
+    // 按新词序号判断 10 词弹窗：凡是第 10/20/30... 个词完成时就弹，
+    // 与断点从哪个词开始、答对几个无关（用户实测 44→50 到 50 必弹）。
+    const wordNumber = newIndex.value + 1
+    const decision = shouldPromptAtWord(wordNumber, lastPromptIndex.value)
+    lastPromptIndex.value = decision.lastPromptIndex
+    if (decision.prompt) {
+      // 新需求：弹窗前先检查到期复习，有则先完成复习，复习回来再弹窗。
+      const dueItems = userId.value ? await buildDueItems(userId.value) : []
+      if (shouldReviewBeforePrompt(decision.prompt, dueItems.length)) {
+        // 标记待弹窗，暂存新词断点；复习完成后 restoreDeferredBreakpoint 恢复，
+        // 回到 writing 页再点 Continue 时由顶部 pendingTenWordPrompt 分支弹窗。
+        pendingTenWordPrompt.value = true
+        deferCurrentBreakpoint(userId.value)
+        queue.value = dueItems
+        index.value = 0
+        feedback.value = null
+        answer.value = ''
+        isRetryMode.value = false
+        phase.value = 'review'
+        persistSession()
+        return phase.value
+      }
+      showTenWordModal.value = true
+      persistSession()
       return phase.value // 暂留 Writing 页，等用户选择
     }
     if (newIndex.value < newQueue.value.length - 1) {
@@ -626,8 +841,10 @@ export const useLearningStore = defineStore('learning', () => {
     failedTaskIds.value = []
     pendingTenWordPrompt.value = false
     showTenWordModal.value = false
+    lastPromptIndex.value = 0
     remediationMode.value = false
-    stats.value = { newWords: 0, reviewed: 0, correct: 0, wrong: 0, newlyMastered: 0 }
+    stats.value = { newWords: 0, reviewed: 0, correct: 0, wrong: 0, newlyMastered: 0, sincePrompt: 0 }
+    clearDeferredBreakpoint()
     if (!keepUserId) userId.value = ''
     clearSession()
   }
@@ -663,6 +880,7 @@ export const useLearningStore = defineStore('learning', () => {
     prepareRetry,
     next,
     enterNewWords,
+    enterNewWordsGuarded,
     learnCurrentWord,
     nextNewWord,
     continueLearning,

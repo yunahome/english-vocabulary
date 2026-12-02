@@ -54,7 +54,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = exception.message
     }
 
-    this.logger.error(message)
+    // 把原始异常（含堆栈）传给 Logger，便于生产排查。
+    // HttpException/Prisma 异常的堆栈在已知错误里也能提供上下文。
+    if (exception instanceof Error) {
+      this.logger.error(exception)
+    } else {
+      this.logger.error(message)
+    }
     response.status(status).json({ code: status, data: null, message })
   }
 }

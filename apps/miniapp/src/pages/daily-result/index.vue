@@ -12,7 +12,13 @@ const nav = getNavMetrics()
 const summary = ref<HomeSummaryDto | null>(null)
 
 const stats = computed(() => learning.stats)
-const tomorrowReview = computed(() => stats.value.reviewed + stats.value.newWords)
+/**
+ * 今日统计以服务端为准：前端 session 计数在断点恢复/重进页面时会重置，
+ * 后端 DailyLearning.newWordCount 是按当日已完成任务实时重算的权威值。
+ */
+const todayNewWords = computed(() => summary.value?.todayLearnedWords ?? stats.value.newWords)
+const todayReviews = computed(() => summary.value?.todayReviews ?? stats.value.reviewed)
+const tomorrowReview = computed(() => todayReviews.value + todayNewWords.value)
 /** 阶段进度百分比（模板内避免内联可选链 + ??，编译后属性名会错位） */
 const stageProgress = computed(() => summary.value?.currentStage?.progressPercent ?? 0)
 const stageProgressStyle = computed(() => `width: ${stageProgress.value}%`)
@@ -41,17 +47,17 @@ function backHome() {
       <view class="stat-card">
         <text class="stat-icon">📗</text>
         <text class="stat-label">New Words</text>
-        <text class="stat-value">{{ stats.newWords }}</text>
+        <text class="stat-value">{{ todayNewWords }}</text>
       </view>
       <view class="stat-card">
         <text class="stat-icon">🔄</text>
         <text class="stat-label">Reviewed</text>
-        <text class="stat-value">{{ stats.reviewed }}</text>
+        <text class="stat-value">{{ todayReviews }}</text>
       </view>
       <view class="stat-card">
         <text class="stat-icon">⭐</text>
         <text class="stat-label">New Mastered</text>
-        <text class="stat-value">{{ stats.newlyMastered }}</text>
+        <text class="stat-value">{{ summary?.todayMastered ?? stats.newlyMastered }}</text>
       </view>
     </view>
 

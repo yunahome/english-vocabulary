@@ -13,7 +13,9 @@
 cp .env.example .env
 pnpm db:up
 pnpm db:migrate
-pnpm db:seed
+pnpm db:seed    # 建课程骨架（阶段/Unit/Level）
+pnpm --filter @english-vocabulary/server prisma:import-final  # 导入最终 1079 词表
+pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 回填发音 URL（可选，音频已上传 COS）
 ```
 
 连接串默认写在根目录 `.env` 的 `DATABASE_URL`。
@@ -35,3 +37,9 @@ pnpm dev
 
 PGlite 数据保存在 `database/.pglite/`，已加入 `.gitignore`。
 设置 `PGLITE_DATA_DIR=memory://` 可切换为内存模式。
+
+### 统计口径说明
+
+- `DailyLearning.newWordCount`：按当日**已完成的 new 任务**计数（可能小于实际学词数，因为"先复习完才能完成新词任务"的校验）。
+- `WordSense` / `UserWord.firstLearnedAt`：记录词真正首次学习的时间，用于 `todayLearnedWords`（首页/总结页显示的"今日已学"以此为准）。
+- 首页 `reviewDueCount`：统一口径 = 到期词 ∪ 今日未完成复习任务，与前端复习队列一致。

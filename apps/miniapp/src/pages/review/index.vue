@@ -2,7 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useLearningStore } from '@/stores/learning'
 import { useUserStore } from '@/stores/user'
-import { getNavMetrics, isLocalImage, redirectToPhase } from '@/utils/nav'
+import {
+  getNavMetrics,
+  isLocalImage,
+  redirectToPhase,
+  resolveReviewHeroImage,
+} from '@/utils/nav'
 
 const learning = useLearningStore()
 const userStore = useUserStore()
@@ -18,6 +23,13 @@ const progressLabel = computed(() => `${completed.value} / ${learning.total}`)
 const barPercent = computed(() =>
   learning.total > 0 ? Math.round((completed.value / learning.total) * 100) : 0,
 )
+/** 下次复习间隔：优先用后端返回的 nextReviewAt 真实时间戳计算天数 */
+const nextReviewLabel = computed(() => {
+  const next = learning.feedback?.result?.nextReviewAt
+  if (!next) return 'review scheduled'
+  const days = Math.max(1, Math.ceil((new Date(next).getTime() - Date.now()) / 86400000))
+  return `next review in ${days} day${days === 1 ? '' : 's'}`
+})
 
 onMounted(async () => {
   const userId = await userStore.ensureUser()
@@ -100,7 +112,7 @@ function close() {
         <image
           v-if="isLocalImage(current.heroImage)"
           class="hero-img"
-          :src="current.word.toLowerCase() === 'apple' ? '/static/assets/review-icons/apple-hero.png' : current.heroImage"
+          :src="resolveReviewHeroImage(current.word, current.heroImage)"
           mode="aspectFill"
         />
         <text v-else class="hero-emoji">{{ current.heroImage }}</text>
@@ -120,7 +132,7 @@ function close() {
           <text class="feedback-note">Learn the answer, then try again on your own.</text>
         </block>
         <text v-else class="feedback-note">
-          {{ learning.feedback?.result.reason }} · next review in 7 days
+          {{ learning.feedback?.result.reason }} · {{ nextReviewLabel }}
         </text>
       </view>
 

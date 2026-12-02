@@ -2,7 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma.service'
 import { SubmitWritingDto } from './dto/submit-writing.dto'
-import type { UserWordDto, WritingResultDto } from '@english-vocabulary/shared'
+import type {
+  UserWordDto,
+  UserWordStatus,
+  WritingResultDto,
+} from '@english-vocabulary/shared'
 import {
   MASTERY_STREAK,
   evaluateWritingAttempt,
@@ -216,7 +220,7 @@ export class LearningService {
       id: item.id,
       userId: item.userId,
       wordSenseId: item.wordSenseId,
-      status: item.status,
+      status: item.status as UserWordStatus,
       correctStreak: item.correctStreak,
       firstLearnedAt: item.firstLearnedAt?.toISOString() ?? null,
       lastTestedAt: item.lastTestedAt?.toISOString() ?? null,

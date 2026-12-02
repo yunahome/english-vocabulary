@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useLearningStore } from '@/stores/learning'
 import { useUserStore } from '@/stores/user'
 import { getNavMetrics, isLocalImage, redirectToPhase } from '@/utils/nav'
@@ -36,20 +36,34 @@ onMounted(async () => {
     return
   }
   if (learning.phase === 'new' && learning.newQueue.length === 0) {
-    await learning.enterNewWords()
+    await learning.enterNewWordsGuarded()
+  }
+  // 每次进入 New Word 页自动播放一次当前单词发音（静默失败，不打扰用户）
+  if (learning.phase === 'new' && learning.newCurrent) {
+    playAudio(true)
   }
 })
 
-function playAudio() {
+/** 复用同一个音频实例，避免每次播放都创建（小程序端频繁创建会泄漏） */
+let audioContext: ReturnType<typeof uni.createInnerAudioContext> | null = null
+
+/** silent=true 时（自动播放）URL 缺失不弹 toast，避免打扰 */
+function playAudio(silent = false) {
   const url = resolveAudioUrl(item.value?.pronunciationUrl)
   if (!url) {
-    uni.showToast({ title: '发音素材待接入', icon: 'none' })
+    if (!silent) uni.showToast({ title: '发音素材待接入', icon: 'none' })
     return
   }
-  const audio = uni.createInnerAudioContext()
-  audio.src = url
-  audio.play()
+  if (!audioContext) audioContext = uni.createInnerAudioContext()
+  audioContext.stop()
+  audioContext.src = url
+  audioContext.play()
 }
+
+onUnmounted(() => {
+  audioContext?.destroy()
+  audioContext = null
+})
 
 function onLearned() {
   learning.learnCurrentWord()

@@ -6,8 +6,12 @@ import {
   hourInTimeZone,
   parseDateKey,
   resolveTimeZone,
+  startOfDayInUtc,
 } from '../common/date-time'
-import { countsTowardStreak } from '../progress/progress-rules'
+import {
+  countsTowardStreak,
+  DAILY_MINIMUM_NEW_WORDS,
+} from '../progress/progress-rules'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -74,22 +78,43 @@ export class HomeService {
       }
     }
 
-    // 今日待复习数：nextReviewAt <= 现在 或 标记遗忘
-    const reviewDueCount = await this.prisma.userWord.count({
-      where: {
-        userId,
-        status: { not: 'mastered' },
-        OR: [
-          { nextReviewAt: { lte: now } },
-          { forgottenAt: { not: null } },
-        ],
-      },
-    })
+    // 今日待复习数：统一口径 = 到期词 ∪ 今日未完成的复习任务（与前端 buildDueItems 一致）
+    const [dueWords, pendingReviewTasks] = await Promise.all([
+      this.prisma.userWord.findMany({
+        where: {
+          userId,
+          status: { not: 'mastered' },
+          OR: [{ nextReviewAt: { lte: now } }, { forgottenAt: { not: null } }],
+        },
+        select: { wordSenseId: true },
+      }),
+      this.prisma.dailyTask.findMany({
+        where: { userId, learningDate: today, taskType: 'review', taskStatus: 'pending' },
+        select: { wordSenseId: true },
+      }),
+    ])
+    const reviewIds = new Set<string>()
+    for (const w of dueWords) reviewIds.add(w.wordSenseId)
+    for (const t of pendingReviewTasks) reviewIds.add(t.wordSenseId)
+    const reviewDueCount = reviewIds.size
 
     // 今日学习汇总（PRD：首页要体现今天学了什么）
     const todayLearning = await this.prisma.dailyLearning.findUnique({
       where: { userId_learningDate: { userId, learningDate: today } },
       select: { newWordCount: true, reviewWordCount: true, masteredCount: true },
+    })
+    // 今日真正新学的词数：按 firstLearnedAt 落在用户时区当天统计。
+    // 与 newWordCount（当日完成任务数）区分：任务可能因"先复习"校验被拒而不涨，
+    // 但词确实学了，用户感知的"今日已学"应是这个数。
+    const todayStart = startOfDayInUtc(todayKey, timezone)
+    const tomorrow = new Date(todayStart.getTime() + 86400000 + 12 * 3600000)
+    const tomorrowKey = dateKeyInTimeZone(tomorrow, timezone)
+    const tomorrowStart = startOfDayInUtc(tomorrowKey, timezone)
+    const todayLearnedWords = await this.prisma.userWord.count({
+      where: {
+        userId,
+        firstLearnedAt: { gte: todayStart, lt: tomorrowStart },
+      },
     })
     const todayReviewTasks = await this.prisma.dailyTask.count({
       where: { userId, learningDate: today, taskType: 'review' },
@@ -109,8 +134,9 @@ export class HomeService {
       currentStage,
       reviewDueCount,
       newWordsLocked: reviewDueCount > 0,
-      newWordsMinimum: 5,
+      newWordsMinimum: DAILY_MINIMUM_NEW_WORDS,
       todayNewWords: todayLearning?.newWordCount ?? 0,
+      todayLearnedWords,
       todayReviews: todayLearning?.reviewWordCount ?? 0,
       todayReviewTasks,
       todayMastered: todayLearning?.masteredCount ?? 0,

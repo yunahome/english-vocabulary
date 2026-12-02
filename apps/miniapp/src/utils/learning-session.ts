@@ -3,6 +3,8 @@ import type { StudyItem } from '@/stores/learning'
 import type { AnswerFeedback } from '@/stores/learning'
 
 const SESSION_KEY = 'ev_learning_session_v1'
+/** 复习优先策略：被复习打断的「新词断点」单独暂存，复习完再恢复 */
+const DEFERRED_KEY = 'ev_deferred_breakpoint_v1'
 
 export interface LearningStats {
   newWords: number
@@ -10,6 +12,25 @@ export interface LearningStats {
   correct: number
   wrong: number
   newlyMastered: number
+  /** 距上次 10 词弹窗已学的新词数，达到 10 触发弹窗后归零 */
+  sincePrompt: number
+}
+
+/**
+ * 被复习打断时暂存的新词断点。
+ * 复习优先策略：先复习到期词，复习完再回到这里记录的位置继续学新词。
+ */
+export interface DeferredBreakpoint {
+  userId: string
+  date: string
+  phase: 'new' | 'writing'
+  newQueue: StudyItem[]
+  newIndex: number
+  countedNewWordIds: string[]
+  pendingTenWordPrompt: boolean
+  lastPromptIndex: number
+  stats: LearningStats
+  savedAt: string
 }
 
 /** PRD 7.2：学习断点快照。日期用用户时区自然日，跨日自动失效。 */
@@ -25,6 +46,8 @@ export interface LearningSession {
   countedNewWordIds: string[]
   pendingTenWordPrompt: boolean
   showTenWordModal: boolean
+  /** 上次 10 词弹窗对应的新词序号，防止恢复后重复弹 */
+  lastPromptIndex?: number
   /** 补掌握模式标记，恢复后复习页提示需保持 */
   remediationMode?: boolean
   stats: LearningStats
@@ -50,6 +73,37 @@ export function loadLocalSession(): LearningSession | null {
     return parsed && parsed.date && parsed.phase ? parsed : null
   } catch {
     return null
+  }
+}
+
+/** 暂存被复习打断的新词断点 */
+export function saveDeferredBreakpoint(bp: DeferredBreakpoint): void {
+  try {
+    uni.setStorageSync(DEFERRED_KEY, JSON.stringify(bp))
+  } catch {
+    // 存储失败不影响主流程
+  }
+}
+
+/** 读取暂存的新词断点；跨日或空数据视为无效 */
+export function loadDeferredBreakpoint(userId: string, today: string): DeferredBreakpoint | null {
+  try {
+    const raw = uni.getStorageSync(DEFERRED_KEY) as string | undefined
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as DeferredBreakpoint
+    if (!parsed?.userId || parsed.userId !== userId || parsed.date !== today) return null
+    if (!Array.isArray(parsed.newQueue) || !Array.isArray(parsed.countedNewWordIds)) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function clearDeferredBreakpoint(): void {
+  try {
+    uni.removeStorageSync(DEFERRED_KEY)
+  } catch {
+    /* 忽略 */
   }
 }
 

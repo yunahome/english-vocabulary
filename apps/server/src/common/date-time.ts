@@ -21,6 +21,7 @@ function timeZoneParts(now: Date, timeZone: string): Record<string, string> {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
   })
   return Object.fromEntries(
@@ -40,6 +41,23 @@ export function dateKeyInTimeZone(now: Date, timeZone: string): string {
 /** 用户时区下的小时（0-23） */
 export function hourInTimeZone(now: Date, timeZone: string): number {
   return Number(timeZoneParts(now, timeZone).hour)
+}
+
+/**
+ * 用户时区下某个自然日的 00:00 对应的 UTC 时间。
+ * 用于按 firstLearnedAt 等绝对时间戳统计"当天"数据。
+ */
+export function startOfDayInUtc(dateKey: string, timeZone: string): Date {
+  const utcMidnight = new Date(`${dateKey}T00:00:00.000Z`).getTime()
+  // 取 UTC 正午作为基准，读出它在目标时区的"当地时钟"，反推当地零点对应的 UTC 偏移。
+  // 用正午避免跨日歧义（UTC 午夜在很多时区是前一天）。
+  const probe = new Date(utcMidnight + 12 * 3600000)
+  const parts = timeZoneParts(probe, timeZone)
+  const localClockMs =
+    Number(parts.hour) * 3600000 +
+    Number(parts.minute ?? '0') * 60000
+  // probe 的当地时钟 - 当地零点 = localClockMs，所以当地零点 = probe - localClockMs
+  return new Date(probe.getTime() - localClockMs)
 }
 
 /** DailyLearning 的 Date 字段固定存某个自然日对应的 UTC 零点 */

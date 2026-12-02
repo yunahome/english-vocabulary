@@ -24,7 +24,7 @@ const reviewProgress = computed(() => {
 const newWordsProgress = computed(() => {
   const s = summary.value
   if (!s) return 0
-  return Math.min(100, Math.round((s.todayNewWords / s.newWordsMinimum) * 100))
+  return Math.min(100, Math.round((s.todayLearnedWords / s.newWordsMinimum) * 100))
 })
 
 async function load() {
@@ -161,7 +161,7 @@ async function startStudy() {
           <text class="task-foot">
             {{ summary.newWordsLocked
               ? 'Finish review first'
-              : `${summary.todayNewWords} learned today` }}
+              : `${summary.todayLearnedWords} learned today` }}
           </text>
         </view>
       </view>
@@ -171,7 +171,7 @@ async function startStudy() {
         <text class="btn-sub">
           {{ summary.reviewDueCount > 0
             ? `${summary.reviewDueCount} words waiting for you`
-            : `${summary.todayNewWords} learned today · ${summary.newWordsMinimum} daily minimum` }}
+            : `${summary.todayLearnedWords} learned today · ${summary.newWordsMinimum} daily minimum` }}
         </text>
       </button>
     </block>

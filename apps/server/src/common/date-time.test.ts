@@ -6,6 +6,7 @@ import {
   isValidTimeZone,
   parseDateKey,
   resolveTimeZone,
+  startOfDayInUtc,
 } from './date-time'
 
 test('uses the user natural date at a UTC boundary', () => {
@@ -18,6 +19,13 @@ test('calculates greeting hour in the user timezone', () => {
   const now = new Date('2026-11-26T16:30:00.000Z')
   assert.equal(hourInTimeZone(now, 'Asia/Shanghai'), 0)
   assert.equal(hourInTimeZone(now, 'America/New_York'), 11)
+})
+
+test('startOfDayInUtc maps user timezone midnight to correct UTC instant', () => {
+  // 北京时间 2026-12-01 00:00 = UTC 2026-11-30 16:00
+  assert.equal(startOfDayInUtc('2026-12-01', 'Asia/Shanghai').toISOString(), '2026-11-30T16:00:00.000Z')
+  // 纽约 2026-12-01 00:00 (EST, UTC-5) = UTC 2026-12-01 05:00
+  assert.equal(startOfDayInUtc('2026-12-01', 'America/New_York').toISOString(), '2026-12-01T05:00:00.000Z')
 })
 
 test('validates timezones and falls back to the product default', () => {

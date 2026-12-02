@@ -136,12 +136,26 @@ export interface WritingResultDto {
   reason: string
 }
 
+// ===== 状态联合类型（与后端业务约定保持一致）=====
+/** 用户单词掌握状态 */
+export type UserWordStatus = 'not_started' | 'learning' | 'mastered'
+/** 阶段进度状态 */
+export type UserStageStatus = 'locked' | 'unlocked' | 'completed'
+/** 关卡进度状态（available 为下一关已解锁的中间态） */
+export type UserLevelStatus = 'locked' | 'available' | 'completed'
+/** 每日任务类型 */
+export type DailyTaskType = 'new' | 'review'
+/** 每日任务状态 */
+export type DailyTaskStatus = 'pending' | 'completed'
+/** 学习会话状态 */
+export type SessionStatus = 'in_progress' | 'completed'
+
 // ===== 掌握状态 =====
 export interface UserWordDto {
   id: string
   userId: string
   wordSenseId: string
-  status: string
+  status: UserWordStatus
   correctStreak: number
   firstLearnedAt: string | null
   lastTestedAt: string | null
@@ -155,7 +169,7 @@ export interface UserWordDto {
 export interface UserStageDto {
   id: string
   stageId: string
-  status: string
+  status: UserStageStatus
   unlockedAt: string | null
   completedAt: string | null
 }
@@ -163,7 +177,7 @@ export interface UserStageDto {
 export interface UserLevelDto {
   id: string
   levelId: string
-  status: string
+  status: UserLevelStatus
   completedAt: string | null
 }
 
@@ -174,15 +188,15 @@ export interface DailyLearningDto {
   reviewWordCount: number
   masteredCount: number
   isDailyMinimumCompleted: boolean
-  sessionStatus: string
+  sessionStatus: SessionStatus
   lastLearningPosition: string | null
 }
 
 export interface DailyTaskDto {
   id: string
   wordSenseId: string
-  taskType: string
-  taskStatus: string
+  taskType: DailyTaskType
+  taskStatus: DailyTaskStatus
   sequence: number
   retryCount: number
   completedAt: string | null
@@ -212,8 +226,10 @@ export interface HomeSummaryDto {
   reviewDueCount: number
   newWordsLocked: boolean
   newWordsMinimum: number
-  /** 今日已完成的新词数（DailyLearning.newWordCount） */
+  /** 今日已完成的新词数（DailyLearning.newWordCount，按任务完成计） */
   todayNewWords: number
+  /** 今日真正新学的词数（按 firstLearnedAt 当天统计，用户感知的"今日已学"） */
+  todayLearnedWords: number
   /** 今日已完成的复习数（DailyLearning.reviewWordCount） */
   todayReviews: number
   /** 今日复习任务总数（含已完成和待完成） */

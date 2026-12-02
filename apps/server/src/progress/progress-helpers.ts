@@ -139,7 +139,6 @@ export async function autoUnlockStageIfReady(
     orderBy: { stage: { sortOrder: 'asc' } },
   })
   if (!current) return
-  if (!current) return
 
   const required = await tx.stageWord.findMany({
     where: { stageId: current.stageId, isRequired: true },

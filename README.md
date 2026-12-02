@@ -13,8 +13,9 @@
 - PRD 第 14 章 MVP 17 项**全部实现**；补掌握模式已有独立入口。
 - **课程词库 1079 个必学词义**，来自「小学英语词汇图解+联想记忆法」基准词表，经过六项清洗（词性英文化、音标统一、列改名、例句翻译归位、英文释义补齐、中文释义去重）并按基准词表过滤。Elementary 阶段 1 个 Unit / 11 个 Level，每关 100 词。
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
-- **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。
-- 验证：**单测 20/20、E2E 52/52**，typecheck 与 build 通过。
+- **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。进入 New Word 页自动播放一次发音。
+- **复习优先 + 统一复习口径**：首页锁、断点恢复、10 词弹窗前全部先复习；复习队列 = 到期词 ∪ 今日未完成复习任务（去重）。
+- 验证：**单测 21/21、E2E 52/52、前端自测 10/10**，typecheck 与 build 通过。
 
 后续（未接入）：学习提醒、云端部署。
 
@@ -126,6 +127,9 @@ english-vocabulary/
 - 每日新词任务按当前阶段 `StageWord` 生成，**10 词/批**，不从其它阶段补词；本阶段学完进入补掌握模式（只安排未掌握词复习）。
 - 连续天数只统计真正完成过新词/复习/掌握的日子。
 - 今日已通过的词不会重复进入学习队列。
+- **复习口径（唯一）**：到期词（`nextReviewAt` 到期或标记遗忘）∪ 今日未完成复习任务，取并集去重。首页锁、断点恢复、10 词弹窗前统一使用；后端首页 `reviewDueCount` 同口径。有复习时先复习，完成后自动回到原断点。
+- **10 词弹窗**：按新词序号触发（第 10/20/30... 个词完成就弹），与答对几题、断点从哪个词开始无关；`lastPromptIndex` 防恢复后重复弹。弹窗前若还有待复习，先复习完再弹。
+- **今日已学统计**：首页/总结页显示 `todayLearnedWords`（按 `firstLearnedAt` 落在用户时区当天统计），与 `todayNewWords`（按完成任务数，可能因"先复习"校验偏小）区分；总结页三项统计全部取后端权威值。
 
 ### 小程序页面
 
@@ -293,7 +297,7 @@ H5 预览：`pnpm --filter @english-vocabulary/miniapp dev:h5 -- --port 8081`。
   3. 小程序后台 → 开发管理 → 开发设置 → **downloadFile 合法域名** 加入脚本输出的 `https://<bucket>.cos.<region>.myqcloud.com`（真机必配，否则静音）
   4. `apps/miniapp/.env` 设 `VITE_AUDIO_BASE_URL=https://<bucket>.cos.<region>.myqcloud.com`，重新编译
   5. 后端 API 域名也需为公网 HTTPS 并配合法域名（当前 `localhost` 只在模拟器有效）
-- **提交状态**：本地领先远端 2 个提交未推送（详见仓库 git log），推送需有效 GitHub 凭证。
+- **提交状态**：以 `git status -sb` 为准；推送用 keychain 中的 GitHub 凭证（macOS 已配置）。
 
 ## 文档索引
 
@@ -303,3 +307,5 @@ H5 预览：`pnpm --filter @english-vocabulary/miniapp dev:h5 -- --port 8081`。
 - `docs/API-Specification.md` — 接口约定与 cURL 清单
 - `docs/PRD.md` — 里程碑概览（指向根目录 `prd.md`）
 - `database/README.md` — 数据库运行方式
+- `log/README.md` — 开发日志（按日期记录变更、决策与排障）
+- `AGENTS.md` — AI 协作规则（技术栈约束、业务规则、避坑清单）

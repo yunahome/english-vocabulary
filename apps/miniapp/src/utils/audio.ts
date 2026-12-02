@@ -19,10 +19,15 @@ function getAudioBaseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '')
 }
 
+/** 原始发音 URL 是否有效（不依赖环境变量，便于自测）；无效时自动播放应静默跳过 */
+export function hasPronunciation(url: string | null | undefined): boolean {
+  if (!url) return false
+  return /^https?:\/\//.test(url) || url.startsWith('/')
+}
+
 /** 把相对路径解析为可播放的音频 URL；空值返回空字符串 */
 export function resolveAudioUrl(url: string | null | undefined): string {
-  if (!url) return ''
-  if (/^https?:\/\//.test(url)) return url
-  if (!url.startsWith('/')) return ''
+  if (!hasPronunciation(url)) return ''
+  if (/^https?:\/\//.test(url!)) return url!
   return `${getAudioBaseUrl()}${url}`
 }

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma.service'
 import {
   dateKeyInTimeZone,
@@ -6,9 +7,14 @@ import {
   resolveTimeZone,
 } from '../common/date-time'
 import type {
+  DailyTaskStatus,
+  DailyTaskType,
   DailyTasksResultDto,
+  SessionStatus,
   UserLevelDto,
+  UserLevelStatus,
   UserStageDto,
+  UserStageStatus,
 } from '@english-vocabulary/shared'
 import {
   DAILY_MINIMUM_NEW_WORDS,
@@ -51,7 +57,7 @@ export class ProgressService {
       (item): UserStageDto => ({
         id: item.id,
         stageId: item.stageId,
-        status: item.status,
+        status: item.status as UserStageStatus,
         unlockedAt: item.unlockedAt?.toISOString() ?? null,
         completedAt: item.completedAt?.toISOString() ?? null,
       }),
@@ -68,7 +74,7 @@ export class ProgressService {
     return items.map((item) => ({
       id: item.id,
       stageId: item.stageId,
-      status: item.status,
+      status: item.status as UserStageStatus,
       unlockedAt: item.unlockedAt?.toISOString() ?? null,
       completedAt: item.completedAt?.toISOString() ?? null,
     }))
@@ -133,7 +139,7 @@ export class ProgressService {
     return {
       id: updated.id,
       stageId: updated.stageId,
-      status: updated.status,
+      status: updated.status as UserStageStatus,
       unlockedAt: updated.unlockedAt?.toISOString() ?? null,
       completedAt: updated.completedAt?.toISOString() ?? null,
     }
@@ -149,35 +155,36 @@ export class ProgressService {
     return items.map((item) => ({
       id: item.id,
       levelId: item.levelId,
-      status: item.status,
+      status: item.status as UserLevelStatus,
       completedAt: item.completedAt?.toISOString() ?? null,
     }))
   }
 
   /** 标记关卡完成：必须该关卡所有必学词义都已掌握，否则拒绝 */
   async completeLevel(userId: string, levelId: string): Promise<UserLevelDto> {
-    const level = await this.prisma.level.findUnique({ where: { id: levelId } })
-    if (!level) throw new NotFoundException('关卡不存在')
-
-    const senseIds = (
-      await this.prisma.levelWord.findMany({
-        where: { levelId },
-        select: { wordSenseId: true },
-      })
-    ).map((item) => item.wordSenseId)
-    if (senseIds.length === 0) {
-      throw new BadRequestException('该关卡没有配置必学词，不能标记完成')
-    }
-    const masteredCount = await this.prisma.userWord.count({
-      where: { userId, status: 'mastered', wordSenseId: { in: senseIds } },
-    })
-    if (masteredCount < senseIds.length) {
-      throw new BadRequestException(
-        `该关卡还有 ${senseIds.length - masteredCount} 个必学词义未掌握，不能标记完成`,
-      )
-    }
-
+    // 校验与写入放在同一事务内，避免「校验通过后、写入前」掌握状态被并发改动的竞态窗口
     await this.prisma.$transaction(async (tx) => {
+      const level = await tx.level.findUnique({ where: { id: levelId } })
+      if (!level) throw new NotFoundException('关卡不存在')
+
+      const senseIds = (
+        await tx.levelWord.findMany({
+          where: { levelId },
+          select: { wordSenseId: true },
+        })
+      ).map((item) => item.wordSenseId)
+      if (senseIds.length === 0) {
+        throw new BadRequestException('该关卡没有配置必学词，不能标记完成')
+      }
+      const masteredCount = await tx.userWord.count({
+        where: { userId, status: 'mastered', wordSenseId: { in: senseIds } },
+      })
+      if (masteredCount < senseIds.length) {
+        throw new BadRequestException(
+          `该关卡还有 ${senseIds.length - masteredCount} 个必学词义未掌握，不能标记完成`,
+        )
+      }
+
       await completeLevelIfReady(tx, userId, levelId, new Date())
     })
 
@@ -187,7 +194,7 @@ export class ProgressService {
     return {
       id: done.id,
       levelId: done.levelId,
-      status: done.status,
+      status: done.status as UserLevelStatus,
       completedAt: done.completedAt?.toISOString() ?? null,
     }
   }
@@ -211,20 +218,21 @@ export class ProgressService {
     // 上面的注释「查询历史日期只做读取」必须通过这条早退真正兑现。
     if (!isToday) return this.toDailyTasksResult(userId, learningDate, learning)
 
-    const dueWords = await this.prisma.userWord.findMany({
-      where: {
-        userId,
-        status: { not: 'mastered' },
-        OR: [{ nextReviewAt: { lte: new Date() } }, { forgottenAt: { not: null } }],
-      },
-      orderBy: { nextReviewAt: 'asc' },
-    })
-    // 只在查询"今天"时处理历史未完成任务，边界固定用"今天"，
-    // 与客户端传来的 date 无关；查历史日期时绝不写库。
-    if (isToday) {
+    // isToday 分支内有写操作，全部放进一个事务保证原子性。
+    // 失败时全部回滚，不会留下半写状态（如已生成部分 review 任务但 dailyLearning 还没建）。
+    return await this.prisma.$transaction(async (tx) => {
+      const dueWords = await tx.userWord.findMany({
+        where: {
+          userId,
+          status: { not: 'mastered' },
+          OR: [{ nextReviewAt: { lte: new Date() } }, { forgottenAt: { not: null } }],
+        },
+        orderBy: { nextReviewAt: 'asc' },
+      })
+
       // 新词批次要延续：用户昨天没学完的 10 个词，今天应该继续学同一批，
       // 而不是删掉后重新推送（那样会永远停在前 10 个词）。
-      const staleNewTasks = await this.prisma.dailyTask.findMany({
+      const staleNewTasks = await tx.dailyTask.findMany({
         where: {
           userId,
           taskType: 'new',
@@ -235,7 +243,7 @@ export class ProgressService {
       })
       for (const stale of staleNewTasks) {
         // 今天若已有同词义的新词任务，删除旧的那条，避免迁移触发 P2002
-        const conflict = await this.prisma.dailyTask.findUnique({
+        const conflict = await tx.dailyTask.findUnique({
           where: {
             userId_learningDate_wordSenseId_taskType: {
               userId, learningDate: today, wordSenseId: stale.wordSenseId, taskType: 'new',
@@ -243,16 +251,16 @@ export class ProgressService {
           },
         })
         if (conflict) {
-          await this.prisma.dailyTask.delete({ where: { id: stale.id } })
+          await tx.dailyTask.delete({ where: { id: stale.id } })
         } else {
-          await this.prisma.dailyTask.update({
+          await tx.dailyTask.update({
             where: { id: stale.id },
             data: { learningDate: today },
           })
         }
       }
       // 复习任务则相反：按到期时间每天重新生成，清掉历史未完成的避免堆积。
-      await this.prisma.dailyTask.deleteMany({
+      await tx.dailyTask.deleteMany({
         where: {
           userId,
           taskType: 'review',
@@ -260,101 +268,104 @@ export class ProgressService {
           learningDate: { lt: today },
         },
       })
-    }
-    for (const [index, due] of dueWords.entries()) {
-      await this.prisma.dailyTask.upsert({
-        where: {
-          userId_learningDate_wordSenseId_taskType: {
+
+      for (const [index, due] of dueWords.entries()) {
+        await tx.dailyTask.upsert({
+          where: {
+            userId_learningDate_wordSenseId_taskType: {
+              userId,
+              learningDate,
+              wordSenseId: due.wordSenseId,
+              taskType: 'review',
+            },
+          },
+          create: {
             userId,
             learningDate,
             wordSenseId: due.wordSenseId,
             taskType: 'review',
+            sequence: index + 1,
+            taskStatus: 'pending',
           },
-        },
-        create: {
-          userId,
-          learningDate,
-          wordSenseId: due.wordSenseId,
-          taskType: 'review',
-          sequence: index + 1,
-          taskStatus: 'pending',
-        },
-        update: {},
-      })
-    }
+          update: {},
+        })
+      }
 
-    const current = await findActiveStage(this.prisma, userId)
-    const learned = await this.prisma.userWord.findMany({
-      where: { userId },
-      select: { wordSenseId: true },
-    })
-    const learnedIds = new Set(learned.map((item) => item.wordSenseId))
+      const current = await findActiveStage(tx, userId)
+      const learned = await tx.userWord.findMany({
+        where: { userId },
+        select: { wordSenseId: true },
+      })
+      const learnedIds = new Set(learned.map((item) => item.wordSenseId))
 
-    let senseIds: string[] = []
-    if (current) {
-      const stageWords = await this.prisma.stageWord.findMany({
-        where: { stageId: current.stageId, isRequired: true },
-        orderBy: { sortOrder: 'asc' },
-      })
-      // PRD 3.3 补掌握模式：当前阶段新词全部学完后不再生成新词任务，
-      // 只安排未掌握词的复习（上方 dueWords 已覆盖）。绝不从其它阶段补词。
-      // PRD 5.4：每日新词无固定上限，但按批生成避免一次写上千条 DailyTask。
-      const todayNewTasks = await this.prisma.dailyTask.findMany({
-        where: { userId, learningDate, taskType: 'new' },
-        select: { wordSenseId: true, taskStatus: true },
-      })
-      senseIds = selectNextNewWordBatch({
-        stageSenseIdsInOrder: stageWords.map((item) => item.wordSenseId),
-        learnedSenseIds: learnedIds,
-        existingNewSenseIds: new Set(todayNewTasks.map((item) => item.wordSenseId)),
-        pendingNewCount: todayNewTasks.filter(
-          (item) => item.taskStatus !== 'completed',
-        ).length,
-      })
-    }
+      let senseIds: string[] = []
+      if (current) {
+        const stageWords = await tx.stageWord.findMany({
+          where: { stageId: current.stageId, isRequired: true },
+          orderBy: { sortOrder: 'asc' },
+        })
+        // PRD 3.3 补掌握模式：当前阶段新词全部学完后不再生成新词任务，
+        // 只安排未掌握词的复习（上方 dueWords 已覆盖）。绝不从其它阶段补词。
+        // PRD 5.4：每日新词无固定上限，但按批生成避免一次写上千条 DailyTask。
+        const todayNewTasks = await tx.dailyTask.findMany({
+          where: { userId, learningDate, taskType: 'new' },
+          select: { wordSenseId: true, taskStatus: true },
+        })
+        senseIds = selectNextNewWordBatch({
+          stageSenseIdsInOrder: stageWords.map((item) => item.wordSenseId),
+          learnedSenseIds: learnedIds,
+          existingNewSenseIds: new Set(todayNewTasks.map((item) => item.wordSenseId)),
+          pendingNewCount: todayNewTasks.filter(
+            (item) => item.taskStatus !== 'completed',
+          ).length,
+        })
+      }
 
-    // 只有确实生成了任务/到期复习时才创建当日汇总记录
-    if (senseIds.length > 0 || dueWords.length > 0) {
-      learning = await this.prisma.dailyLearning.upsert({
-        where: { userId_learningDate: { userId, learningDate } },
-        create: { userId, learningDate },
-        update: {},
-      })
-    }
+      // 只有确实生成了任务/到期复习时才创建当日汇总记录
+      if (senseIds.length > 0 || dueWords.length > 0) {
+        learning = await tx.dailyLearning.upsert({
+          where: { userId_learningDate: { userId, learningDate } },
+          create: { userId, learningDate },
+          update: {},
+        })
+      }
 
-    for (const [index, wordSenseId] of senseIds.entries()) {
-      await this.prisma.dailyTask.upsert({
-        where: {
-          userId_learningDate_wordSenseId_taskType: {
+      for (const [index, wordSenseId] of senseIds.entries()) {
+        await tx.dailyTask.upsert({
+          where: {
+            userId_learningDate_wordSenseId_taskType: {
+              userId,
+              learningDate,
+              wordSenseId,
+              taskType: 'new',
+            },
+          },
+          create: {
             userId,
             learningDate,
             wordSenseId,
             taskType: 'new',
+            sequence: dueWords.length + index + 1,
+            taskStatus: 'pending',
           },
-        },
-        create: {
-          userId,
-          learningDate,
-          wordSenseId,
-          taskType: 'new',
-          sequence: dueWords.length + index + 1,
-          taskStatus: 'pending',
-        },
-        update: {},
-      })
-    }
+          update: {},
+        })
+      }
 
-    return this.toDailyTasksResult(userId, learningDate, learning)
+      return this.toDailyTasksResult(userId, learningDate, learning, tx)
+    })
   }
 
-  /** 组装每日任务响应（只读，供正常返回与历史日期早退共用） */
+  /** 组装每日任务响应（只读，供正常返回与历史日期早退共用）。
+   *  传入 tx 时在同一事务内查询，保证读写一致性；不传则用 this.prisma。 */
   private async toDailyTasksResult(
     userId: string,
     learningDate: Date,
     learning: { id: string; newWordCount: number; reviewWordCount: number; masteredCount: number;
       isDailyMinimumCompleted: boolean; sessionStatus: string; lastLearningPosition: string | null } | null,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<DailyTasksResultDto> {
-    const tasks = await this.prisma.dailyTask.findMany({
+    const tasks = await client.dailyTask.findMany({
       where: { userId, learningDate },
       orderBy: { sequence: 'asc' },
     })
@@ -367,14 +378,14 @@ export class ProgressService {
         reviewWordCount: learning?.reviewWordCount ?? 0,
         masteredCount: learning?.masteredCount ?? 0,
         isDailyMinimumCompleted: learning?.isDailyMinimumCompleted ?? false,
-        sessionStatus: learning?.sessionStatus ?? 'not_started',
+        sessionStatus: (learning?.sessionStatus ?? 'in_progress') as SessionStatus,
         lastLearningPosition: learning?.lastLearningPosition ?? null,
       },
       tasks: tasks.map((task) => ({
         id: task.id,
         wordSenseId: task.wordSenseId,
-        taskType: task.taskType,
-        taskStatus: task.taskStatus,
+        taskType: task.taskType as DailyTaskType,
+        taskStatus: task.taskStatus as DailyTaskStatus,
         sequence: task.sequence,
         retryCount: task.retryCount,
         completedAt: task.completedAt?.toISOString() ?? null,

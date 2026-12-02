@@ -35,7 +35,7 @@ onMounted(async () => {
     return
   }
   if (!learning.current) {
-    if (learning.newQueue.length === 0) await learning.enterNewWords()
+    if (learning.newQueue.length === 0) await learning.enterNewWordsGuarded()
     learning.learnCurrentWord()
   }
 })
@@ -61,9 +61,9 @@ function onTryAgain() {
   learning.prepareRetry()
 }
 
-function onContinue() {
-  const nextPhase = learning.nextNewWord()
-  // 满 10 词时 nextNewWord 只打开弹窗、phase 仍是 writing，不要跳转
+async function onContinue() {
+  const nextPhase = await learning.nextNewWord()
+  // 满 10 词时 nextNewWord 可能打开弹窗，或先跳去复习，phase 不一定是 writing
   redirectToPhase(nextPhase, '/pages/writing/index')
 }
 

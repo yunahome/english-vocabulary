@@ -83,6 +83,13 @@ export function resolveWordHeroImage(word: string, fallback?: string | null): st
   return resolveWordImage(word, fallback)
 }
 
+/** 复习页大图：apple 用复习页专用的高清透明 PNG，其余复用通用大图 */
+export function resolveReviewHeroImage(word: string, fallback?: string | null): string {
+  const key = (word || '').toLowerCase()
+  if (key === 'apple') return '/static/assets/review-icons/apple-hero.png'
+  return resolveWordHeroImage(word, fallback)
+}
+
 export function isLocalImage(src: string): boolean {
   return src.startsWith('/') || src.startsWith('http')
 }
