@@ -35,7 +35,11 @@ onMounted(async () => {
     return
   }
   if (!learning.current) {
-    if (learning.newQueue.length === 0) await learning.enterNewWordsGuarded()
+    if (learning.newQueue.length === 0) {
+      const phase = await learning.enterNewWordsGuarded()
+      // 守卫可能因到期复习切到 review：立即跳转，不要在 writing 页空转
+      if (redirectToPhase(phase, '/pages/writing/index')) return
+    }
     learning.learnCurrentWord()
   }
 })

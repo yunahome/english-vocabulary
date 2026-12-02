@@ -3,8 +3,16 @@ import type { StudyItem } from '@/stores/learning'
 import type { AnswerFeedback } from '@/stores/learning'
 
 const SESSION_KEY = 'ev_learning_session_v1'
-/** 复习优先策略：被复习打断的「新词断点」单独暂存，复习完再恢复 */
-const DEFERRED_KEY = 'ev_deferred_breakpoint_v1'
+/**
+ * 被复习打断的「新词断点」暂存 key。
+ * 按来源分两个：resume（断点恢复时先复习）、prompt（10 词弹窗前先复习），
+ * 避免两个流程共用同一 key 互相覆盖。
+ */
+export type DeferReason = 'resume' | 'prompt'
+const DEFERRED_KEYS: Record<DeferReason, string> = {
+  resume: 'ev_deferred_resume_v1',
+  prompt: 'ev_deferred_prompt_v1',
+}
 
 export interface LearningStats {
   newWords: number
@@ -21,6 +29,8 @@ export interface LearningStats {
  * 复习优先策略：先复习到期词，复习完再回到这里记录的位置继续学新词。
  */
 export interface DeferredBreakpoint {
+  /** 来源：断点恢复 / 10 词弹窗前，决定存到哪个 key */
+  reason: DeferReason
   userId: string
   date: string
   phase: 'new' | 'writing'
@@ -76,32 +86,45 @@ export function loadLocalSession(): LearningSession | null {
   }
 }
 
-/** 暂存被复习打断的新词断点 */
+/** 暂存被复习打断的新词断点（按 reason 分开存，互不覆盖） */
 export function saveDeferredBreakpoint(bp: DeferredBreakpoint): void {
   try {
-    uni.setStorageSync(DEFERRED_KEY, JSON.stringify(bp))
+    uni.setStorageSync(DEFERRED_KEYS[bp.reason], JSON.stringify(bp))
   } catch {
     // 存储失败不影响主流程
   }
 }
 
-/** 读取暂存的新词断点；跨日或空数据视为无效 */
-export function loadDeferredBreakpoint(userId: string, today: string): DeferredBreakpoint | null {
-  try {
-    const raw = uni.getStorageSync(DEFERRED_KEY) as string | undefined
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as DeferredBreakpoint
-    if (!parsed?.userId || parsed.userId !== userId || parsed.date !== today) return null
-    if (!Array.isArray(parsed.newQueue) || !Array.isArray(parsed.countedNewWordIds)) return null
-    return parsed
-  } catch {
-    return null
+/** 读取暂存的新词断点；跨日或空数据视为无效。reason 缺省时两个来源都找（优先 prompt） */
+export function loadDeferredBreakpoint(
+  userId: string,
+  today: string,
+  reason?: DeferReason,
+): DeferredBreakpoint | null {
+  const readOne = (r: DeferReason): DeferredBreakpoint | null => {
+    try {
+      const raw = uni.getStorageSync(DEFERRED_KEYS[r]) as string | undefined
+      if (!raw) return null
+      const parsed = JSON.parse(raw) as DeferredBreakpoint
+      if (!parsed?.userId || parsed.userId !== userId || parsed.date !== today) return null
+      if (!Array.isArray(parsed.newQueue) || !Array.isArray(parsed.countedNewWordIds)) return null
+      return parsed
+    } catch {
+      return null
+    }
   }
+  if (reason) return readOne(reason)
+  return readOne('prompt') ?? readOne('resume')
 }
 
-export function clearDeferredBreakpoint(): void {
+/** 清除暂存断点；reason 缺省时两个都清 */
+export function clearDeferredBreakpoint(reason?: DeferReason): void {
   try {
-    uni.removeStorageSync(DEFERRED_KEY)
+    if (reason) uni.removeStorageSync(DEFERRED_KEYS[reason])
+    else {
+      uni.removeStorageSync(DEFERRED_KEYS.resume)
+      uni.removeStorageSync(DEFERRED_KEYS.prompt)
+    }
   } catch {
     /* 忽略 */
   }

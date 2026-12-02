@@ -36,7 +36,9 @@ onMounted(async () => {
     return
   }
   if (learning.phase === 'new' && learning.newQueue.length === 0) {
-    await learning.enterNewWordsGuarded()
+    const phase = await learning.enterNewWordsGuarded()
+    // 守卫可能因为有到期复习而切到 review：立即跳转，避免先闪一下新词页
+    if (redirectToPhase(phase, '/pages/word-learning/index')) return
   }
   // 每次进入 New Word 页自动播放一次当前单词发音（静默失败，不打扰用户）
   if (learning.phase === 'new' && learning.newCurrent) {

@@ -89,7 +89,7 @@
 - 10 词弹窗改为按**新词序号**判断：第 10/20/30... 个词完成时弹窗，与答对几题、从哪个词开始无关；用 `lastPromptIndex` 防止恢复后重复弹。
 
 **统计口径**
-- 今日已学新词数改用 `todayLearnedWords`（按 `firstLearnedAt` 落在用户时区当天统计，真实学到数），与 `todayNewWords`（按完成任务数）区分；首页和每日总结页都显示前者。
+- 今日已学新词数统一为 `todayLearnedWords`（按 `firstLearnedAt` 落在用户时区当天统计，真实学到数）；已移除按完成任务数的 `todayNewWords`，避免两套口径误用。
 - 每日总结页三项统计（New Words / Reviewed / New Mastered）全部改用后端 `HomeSummaryDto`，前端 session stats 仅作未加载时的兜底（前端计数在断点恢复/重进页面时会重置，不可靠）。
 
 ### 后续（未实现）

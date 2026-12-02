@@ -204,6 +204,12 @@ await p.$disconnect()}})()'''],
         check('答错清零连续正确次数',
               wrong is not None and wrong.get('correctStreak') == 0, str(wrong))
 
+        # 答错会让该词立即进入到期复习（nextReviewAt=now）。按统一口径，
+        # 到期词未消化前不能完成新词任务——先模拟用户重新答对，让词脱离到期态。
+        ok('/learning/writing', tok, {
+            'wordSenseId': target['wordSenseId'], 'inputAnswer': w['word'],
+            'isIndependent': True, 'attemptType': 'scheduled'})
+
         # 任务完成
         st, res = req(f'/progress/daily-tasks/{target["id"]}/complete', {}, 'POST', tok)
         check('完成每日任务返回 200', st in (200, 201), f'status={st}')
@@ -254,7 +260,7 @@ await p.$disconnect()}})()'''],
         check('首页汇总返回当前阶段', home is not None and home.get('currentStage') is not None)
         check('首页含今日学习数据字段',
               home is not None and all(k in home for k in
-                                       ('todayNewWords', 'todayReviews', 'todayReviewTasks', 'todayMastered')))
+                                       ('todayLearnedWords', 'todayReviews', 'todayReviewTasks', 'todayMastered')))
         check('首页进度百分比在 0~100',
               home is not None and 0 <= home['currentStage']['progressPercent'] <= 100)
         check('首页新词锁定状态与到期复习数一致',

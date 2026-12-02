@@ -226,8 +226,6 @@ export interface HomeSummaryDto {
   reviewDueCount: number
   newWordsLocked: boolean
   newWordsMinimum: number
-  /** 今日已完成的新词数（DailyLearning.newWordCount，按任务完成计） */
-  todayNewWords: number
   /** 今日真正新学的词数（按 firstLearnedAt 当天统计，用户感知的"今日已学"） */
   todayLearnedWords: number
   /** 今日已完成的复习数（DailyLearning.reviewWordCount） */

@@ -21,6 +21,7 @@ import {
   saveLocalSession,
 } from '@/utils/learning-session'
 import type {
+  DeferReason,
   DeferredBreakpoint,
   LearningSession,
 } from '@/utils/learning-session'
@@ -92,10 +93,6 @@ export function shouldReviewBeforePrompt(prompt: boolean, dueCount: number): boo
  * 进入新词流程前是否应先复习（纯函数，便于单测）。
  * 口径与后端 completeDailyTask 一致：当日存在未完成 review 任务时，禁止进入新词。
  */
-export function hasPendingReview(tasks: Array<{ taskType: string; taskStatus: string }>): boolean {
-  return tasks.some((t) => t.taskType === 'review' && t.taskStatus !== 'completed')
-}
-
 /**
  * 统一复习口径：到期词 + 今日未完成复习任务，取并集（去重）。
  * 返回 wordSenseId 列表，作为所有"要不要复习 / 复习什么"场景的唯一数据源。
@@ -397,8 +394,9 @@ export const useLearningStore = defineStore('learning', () => {
    * 复习优先策略：把当前的新词/拼写断点暂存起来，等复习队列跑完再恢复。
    * 用独立 storage key，避免复习期间 persistSession 覆盖主快照时丢失。
    */
-  function deferCurrentBreakpoint(id: string): void {
+  function deferCurrentBreakpoint(id: string, reason: DeferReason): void {
     const bp: DeferredBreakpoint = {
+      reason,
       userId: id,
       date: sessionDate.value,
       phase: phase.value === 'writing' ? 'writing' : 'new',
@@ -417,8 +415,8 @@ export const useLearningStore = defineStore('learning', () => {
    * 复习队列跑完后，恢复被复习打断的新词断点。
    * 返回 true 表示已恢复（调用方据此决定跳转到新词/拼写页）。
    */
-  async function restoreDeferredBreakpoint(id: string): Promise<boolean> {
-    const bp = loadDeferredBreakpoint(id, sessionDate.value)
+  async function restoreDeferredBreakpoint(id: string, reason?: DeferReason): Promise<boolean> {
+    const bp = loadDeferredBreakpoint(id, sessionDate.value, reason)
     if (!bp) return false
 
     // 断点里的新词队列可能含旧的发音 URL，用最新词库补齐
@@ -428,7 +426,7 @@ export const useLearningStore = defineStore('learning', () => {
     pendingTenWordPrompt.value = bp.pendingTenWordPrompt
     lastPromptIndex.value = bp.lastPromptIndex ?? 0
     stats.value = { ...bp.stats }
-    clearDeferredBreakpoint()
+    clearDeferredBreakpoint(bp.reason)
     // writing 断点需要重建 queue（learnCurrentWord 的单元素队列），否则 writing 页无当前题
     if (bp.phase === 'writing') {
       const item = newQueue.value[newIndex.value]
@@ -488,7 +486,7 @@ export const useLearningStore = defineStore('learning', () => {
         if (resumed === 'new' || resumed === 'writing') {
           const dueItems = await buildDueItems(id, false)
           if (shouldReviewFirst(resumed, dueItems.length)) {
-            deferCurrentBreakpoint(id)
+            deferCurrentBreakpoint(id, 'resume')
             queue.value = dueItems
             index.value = 0
             feedback.value = null
@@ -739,7 +737,7 @@ export const useLearningStore = defineStore('learning', () => {
         // 标记待弹窗，暂存新词断点；复习完成后 restoreDeferredBreakpoint 恢复，
         // 回到 writing 页再点 Continue 时由顶部 pendingTenWordPrompt 分支弹窗。
         pendingTenWordPrompt.value = true
-        deferCurrentBreakpoint(userId.value)
+        deferCurrentBreakpoint(userId.value, 'prompt')
         queue.value = dueItems
         index.value = 0
         feedback.value = null

@@ -428,15 +428,31 @@ export class ProgressService {
     if (!task || task.userId !== userId) throw new NotFoundException('任务不存在')
 
     if (task.taskType === 'new') {
-      const pendingReviewCount = await this.prisma.dailyTask.count({
-        where: {
-          userId,
-          learningDate: task.learningDate,
-          taskType: 'review',
-          taskStatus: { not: 'completed' },
-        },
-      })
-      if (pendingReviewCount > 0) {
+      // 与前端统一口径：到期词（nextReviewAt 到期/遗忘）∪ 今日未完成 review 任务。
+      // 只数 pending 任务会漏掉"到期但没有任务"的词，导致新词任务被误拒、计数偏小。
+      const [dueWords, pendingTasks] = await Promise.all([
+        this.prisma.userWord.findMany({
+          where: {
+            userId,
+            status: { not: 'mastered' },
+            OR: [{ nextReviewAt: { lte: new Date() } }, { forgottenAt: { not: null } }],
+          },
+          select: { wordSenseId: true },
+        }),
+        this.prisma.dailyTask.findMany({
+          where: {
+            userId,
+            learningDate: task.learningDate,
+            taskType: 'review',
+            taskStatus: 'pending',
+          },
+          select: { wordSenseId: true },
+        }),
+      ])
+      const pendingReviewIds = new Set<string>()
+      for (const w of dueWords) pendingReviewIds.add(w.wordSenseId)
+      for (const t of pendingTasks) pendingReviewIds.add(t.wordSenseId)
+      if (pendingReviewIds.size > 0) {
         throw new BadRequestException('请先完成今日全部到期复习，再完成新词任务')
       }
     }

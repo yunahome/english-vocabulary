@@ -135,7 +135,6 @@ export class HomeService {
       reviewDueCount,
       newWordsLocked: reviewDueCount > 0,
       newWordsMinimum: DAILY_MINIMUM_NEW_WORDS,
-      todayNewWords: todayLearning?.newWordCount ?? 0,
       todayLearnedWords,
       todayReviews: todayLearning?.reviewWordCount ?? 0,
       todayReviewTasks,

@@ -3,7 +3,6 @@ import test from 'node:test'
 import {
   shouldPromptAtWord,
   collectReviewIds,
-  hasPendingReview,
   shouldReviewBeforePrompt,
   shouldReviewFirst,
   TEN_WORD_PROMPT_INTERVAL,
@@ -77,19 +76,6 @@ test('统一复习口径：单边为空时返回另一边', () => {
   assert.deepEqual(collectReviewIds(['s1'], []), ['s1'])
   assert.deepEqual(collectReviewIds([], ['s2']), ['s2'])
   assert.deepEqual(collectReviewIds([], []), [])
-})
-
-test('方案甲：有未完成 review 任务时禁止进入新词', () => {
-  assert.equal(hasPendingReview([
-    { taskType: 'review', taskStatus: 'pending' },
-    { taskType: 'new', taskStatus: 'pending' },
-  ]), true)
-  assert.equal(hasPendingReview([
-    { taskType: 'review', taskStatus: 'completed' },
-    { taskType: 'new', taskStatus: 'pending' },
-  ]), false)
-  assert.equal(hasPendingReview([{ taskType: 'new', taskStatus: 'pending' }]), false)
-  assert.equal(hasPendingReview([]), false)
 })
 
 test('复习优先：断点停在新词/拼写且有到期复习时先复习', () => {
