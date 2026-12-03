@@ -11,7 +11,7 @@ uni-app(Vue 3) + NestJS + PostgreSQL，背单词微信小程序。**前后端独
 | 项目总览 / 技术栈 / 目录 / 环境 | `README.md` |
 | 后端架构 / 业务规则 / 接口 / 排查 | `apps/server/DEVELOPMENT.md` |
 | 前端架构 / 状态机 / 页面导航 / 断点恢复 | `apps/miniapp/DEVELOPMENT.md` |
-| 数据库 17 张表结构真相之源 | `apps/server/prisma/schema.prisma` |
+| 数据库 13 张表结构真相之源 | `apps/server/prisma/schema.prisma` |
 | 产品需求 | `prd.md` |
 | API 接口完整清单 | `docs/API-Specification.md` |
 
@@ -84,7 +84,7 @@ pnpm dev                             # 同时启动后端(:3000) + 小程序 wat
 |---|---|---|
 | 掌握判定（3 次正确、7 天间隔） | `apps/server/src/learning/mastery-rules.ts` | 纯函数，改规则只改这里 |
 | 每日任务按批生成、连续天数 | `apps/server/src/progress/progress-rules.ts` | 纯函数 |
-| 自动完成关卡、自动解锁阶段 | `apps/server/src/progress/progress-helpers.ts` | 幂等 |
+| 自动解锁阶段 | `apps/server/src/progress/progress-helpers.ts` | 幂等 |
 
 **不要在 service 里散落业务规则判断**，优先抽到这三个文件。
 
@@ -149,7 +149,7 @@ english-vocabulary/
 │   │   └── dist/          # 编译产物（gitignore）
 │   └── server/            # NestJS 后端
 │       ├── prisma/
-│       │   ├── schema.prisma              # ★ 17 张业务表定义
+│       │   ├── schema.prisma              # ★ 13 张业务表定义
 │       │   └── import-final-wordlist.ts   # 全量导入 1079 词表
 │       └── src/
 │           ├── main.ts                    # 全局配置：前缀 /api、CORS、校验、拦截器、过滤器
@@ -157,7 +157,7 @@ english-vocabulary/
 │           ├── auth/                      # 微信登录 + JWT
 │           ├── learning/                  # 提交拼写 / 掌握状态 / 标记遗忘
 │           │   └── mastery-rules.ts       # ★ 掌握判定纯函数
-│           ├── progress/                  # 阶段/关卡进度、每日任务、断点
+│           ├── progress/                  # 阶段进度、每日任务、断点
 │           │   ├── progress-rules.ts      # ★ 每日任务规则
 │           │   └── progress-helpers.ts    # ★ 自动解锁
 │           ├── home/                      # 首页聚合

@@ -60,9 +60,9 @@
 
 五个阶段是产品的一级课程入口，也是**当前唯一实际驱动学习的课程维度**：每日任务、阶段解锁都以「阶段必学词（StageWord）」为准。
 
-数据库历史上保留了 `Stage → Unit → Level → Word/Sense` 的四层结构，但当前版本中：Unit 不参与任何业务逻辑（仅作为 Level 的归属容器）；Level 由词表导入脚本按每 100 词自动切分，仅作为后台分组，其"完成/解锁"状态由系统在答题后静默记账，前端不展示、不可操作，也不影响学习流程与阶段解锁。
+数据库早期曾有多余的 Unit / Level 分组结构，因其不参与任何业务逻辑（前端从不消费、任务与解锁都不依赖），已在本次重构中连同对应接口一并删除。
 
-实际学习路径（简化）：
+实际学习路径：
 
 Stage（学习阶段） → StageWord（阶段必学词） → Word / WordSense
 
@@ -76,12 +76,10 @@ Elementary → 1079 个必学词义 → Apple / Book / Cat
 
 - Stage：学习阶段（唯一实际驱动学习的课程维度）。
 - StageWord：某阶段的必学词义，决定每日任务与阶段解锁。
-- Unit：历史结构中的课程单元，当前不参与业务逻辑。
-- Level：历史结构中的关卡分组（导入时每 100 词一个），仅后台记账，非用户可感知的闯关。
 - Word：单词词条。
 - WordSense：单词的具体词义和用法。
 
-每完成一个词义的独立拼写测试后，立即创建/更新该词义的用户学习记录（UserWord）。阶段解锁依据当前阶段全部必学词（StageWord）是否掌握，与 Unit/Level 的完成状态无关。
+每完成一个词义的独立拼写测试后，立即创建/更新该词义的用户学习记录（UserWord）。阶段解锁依据当前阶段全部必学词（StageWord）是否掌握。
 
 ## 2.3 课程词汇去重规则
 
@@ -127,7 +125,7 @@ CET-4 和 IELTS 不应被视为存在唯一官方封闭词表的课程。
 
 用户必须完成当前阶段所有必学词汇，并且全部达到掌握标准，才可以进入下一阶段。
 
-阶段解锁只看本阶段必学词（StageWord）的掌握情况，与历史结构中的 Level 完成状态无关。
+阶段解锁只看本阶段必学词（StageWord）的掌握情况。
 
 ## 3.2 解锁条件
 
@@ -583,26 +581,7 @@ Profile 页面建议包括：
 - description
 - is_active
 
-## 11.2 Unit
-
-课程单元表（历史结构，当前不参与业务逻辑）：
-
-- id
-- stage_id
-- name
-- sort_order
-
-## 11.3 Level
-
-课程关卡表（历史结构，导入时每 100 词一个分组，仅后台记账，非用户可感知的闯关）：
-
-- id
-- unit_id
-- name
-- sort_order
-- is_active
-
-## 11.4 Word
+## 11.2 Word
 
 单词词条表：
 
@@ -614,7 +593,7 @@ Profile 页面建议包括：
 - difficulty
 - created_at
 
-## 11.5 WordSense
+## 11.3 WordSense
 
 单词词义表：
 
@@ -625,7 +604,7 @@ Profile 页面建议包括：
 - example
 - sort_order
 
-## 11.6 WordForm
+## 11.4 WordForm
 
 单词词形表：
 
@@ -634,17 +613,7 @@ Profile 页面建议包括：
 - form
 - form_type
 
-## 11.7 LevelWord
-
-关卡单词关联表（历史结构，当前不驱动任务与解锁）：
-
-- id
-- level_id
-- word_sense_id
-- sort_order
-- sort_order
-
-## 11.8 StageWord
+## 11.5 StageWord
 
 阶段必学词汇表：
 
@@ -654,7 +623,7 @@ Profile 页面建议包括：
 - is_new_teaching
 - is_required
 
-## 11.9 UserStage
+## 11.6 UserStage
 
 用户阶段进度表：
 
@@ -665,17 +634,7 @@ Profile 页面建议包括：
 - unlocked_at
 - completed_at
 
-## 11.10 UserLevel
-
-用户关卡进度表（历史结构，系统静默记账，前端不展示）：
-
-- id
-- user_id
-- level_id
-- status
-- completed_at
-
-## 11.11 UserWord
+## 11.7 UserWord
 
 用户单词学习状态表：
 
@@ -696,7 +655,7 @@ Profile 页面建议包括：
 
 `user_id + word_sense_id`
 
-## 11.12 WritingRecord
+## 11.8 WritingRecord
 
 拼写测试记录表：
 
@@ -720,7 +679,7 @@ Profile 页面建议包括：
 
 该表保存所有提交记录，不能只保留最后一次结果。
 
-## 11.13 DailyLearning
+## 11.9 DailyLearning
 
 每日学习记录表：
 
@@ -737,7 +696,7 @@ Profile 页面建议包括：
 - last_learning_position
 - next_prompt_at
 
-## 11.14 ReviewRecord
+## 11.10 ReviewRecord
 
 复习记录表：
 
@@ -749,7 +708,7 @@ Profile 页面建议包括：
 - result
 - sequence_number
 
-## 11.15 DailyTask
+## 11.11 DailyTask
 
 每日任务表：
 
@@ -784,7 +743,7 @@ DailyTask 用于记录当天具体任务，支持断点恢复、复习优先级�
 | 编号 | 规则 |
 |---|---|
 | COURSE-001 | 产品包含五个学习阶段 |
-| COURSE-002 | 课程以 Stage + StageWord（阶段必学词）驱动学习；数据库保留 Unit/Level 历史结构但不参与业务逻辑 |
+| COURSE-002 | 课程以 Stage + StageWord（阶段必学词）驱动学习 |
 | COURSE-003 | 所有阶段共享全局词汇库 |
 | COURSE-004 | 同一词义不作为新词重复教学 |
 | STAGE-001 | 必须完成当前阶段全部必学词汇 |

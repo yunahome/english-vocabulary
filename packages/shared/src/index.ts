@@ -40,23 +40,6 @@ export interface StageDto {
   sortOrder: number
   description: string | null
   isActive: boolean
-  units?: UnitDto[]
-}
-
-export interface UnitDto {
-  id: string
-  stageId: string
-  name: string
-  sortOrder: number
-  levels?: LevelDto[]
-}
-
-export interface LevelDto {
-  id: string
-  unitId: string
-  name: string
-  sortOrder: number
-  isActive: boolean
 }
 
 // ===== 词汇 =====
@@ -81,14 +64,6 @@ export interface WordWithSensesDto {
   imageUrl: string | null
   pronunciationUrl: string | null
   senses: WordSenseDto[]
-}
-
-/** 关卡学习项：词义 + 所属单词的完整信息（供新词学习/复习页展示） */
-export interface LevelLearningItemDto extends WordSenseDto {
-  word: string
-  phonetic: string | null
-  imageUrl: string | null
-  pronunciationUrl: string | null
 }
 
 // ===== 用户 =====
@@ -141,8 +116,6 @@ export interface WritingResultDto {
 export type UserWordStatus = 'not_started' | 'learning' | 'mastered'
 /** 阶段进度状态 */
 export type UserStageStatus = 'locked' | 'unlocked' | 'completed'
-/** 关卡进度状态（available 为下一关已解锁的中间态） */
-export type UserLevelStatus = 'locked' | 'available' | 'completed'
 /** 每日任务类型 */
 export type DailyTaskType = 'new' | 'review'
 /** 每日任务状态 */
@@ -171,13 +144,6 @@ export interface UserStageDto {
   stageId: string
   status: UserStageStatus
   unlockedAt: string | null
-  completedAt: string | null
-}
-
-export interface UserLevelDto {
-  id: string
-  levelId: string
-  status: UserLevelStatus
   completedAt: string | null
 }
 

@@ -58,7 +58,7 @@ const words = [
   },
 ]
 
-// 第一批正式课程词汇：Elementary → Unit 1 → Level 1
+// 第一批正式课程词汇：Elementary 阶段必学词
 // 数据字段对应 UI 图：单词图片、音标、发音、词性、中文释义、英文释义、例句+翻译
 const lessonWords = [
   {
@@ -111,7 +111,7 @@ const lessonWords = [
     exampleTranslation: '我睡前读一本书。',
     emoji: '📖',
   },
-  // 以下为基础占位词：让 Level 1 达到 12 词，便于验证「每 10 词弹窗」流程。
+  // 以下为基础占位词：让阶段必学词达到 12 词，便于验证「每 10 词弹窗」流程。
   // 后续接入正式课程数据时可替换为完整词表（seed 逻辑幂等，不会生成重复词义）。
   {
     word: 'egg',
@@ -292,22 +292,11 @@ async function main() {
   }
   console.log(`Seeded ${words.length} words.`)
 
-  // 第一批课程：Elementary → Unit 1 → Level 1
+  // 第一批课程：Elementary 阶段
   const elementary = await prisma.stage.findUniqueOrThrow({
     where: { code: 'ELEMENTARY' },
   })
-
-  const unit = await prisma.unit.upsert({
-    where: { stageId_sortOrder: { stageId: elementary.id, sortOrder: 1 } },
-    create: { stageId: elementary.id, name: 'Unit 1', sortOrder: 1 },
-    update: { name: 'Unit 1' },
-  })
-  const level = await prisma.level.upsert({
-    where: { unitId_sortOrder: { unitId: unit.id, sortOrder: 1 } },
-    create: { unitId: unit.id, name: 'Level 1', sortOrder: 1, isActive: true },
-    update: { isActive: true },
-  })
-  console.log('Course structure ready: Elementary / Unit 1 / Level 1.')
+  console.log('Course structure ready: Elementary stage.')
 
   // 录入正式课程词汇，并创建完整 WordSense（含词性、英文释义、例句翻译）
   const lessonSenseIds: string[] = []
@@ -350,15 +339,6 @@ async function main() {
     }
     lessonSenseIds.push(sense.id)
 
-    // 关联到关卡（学习顺序即录入顺序）
-    await prisma.levelWord.upsert({
-      where: {
-        levelId_wordSenseId: { levelId: level.id, wordSenseId: sense.id },
-      },
-      create: { levelId: level.id, wordSenseId: sense.id, sortOrder: index + 1 },
-      update: { sortOrder: index + 1 },
-    })
-
     // 标记为 Elementary 阶段必学
     await prisma.stageWord.upsert({
       where: {
@@ -373,7 +353,7 @@ async function main() {
       update: { isRequired: true },
     })
   }
-  console.log(`Seeded ${lessonWords.length} lesson words into Level 1 and StageWord.`)
+  console.log(`Seeded ${lessonWords.length} lesson words into StageWord.`)
 
   // 数据迁移：为旧 Word（含新 seed 的单词）回填 WordSense。
   // 旧 Word 的 meaning / example 转移到词义表，保留原字段不删以兼容现有 API。

@@ -60,9 +60,9 @@ src/
 ├── api/                 ★ 所有后端接口封装（7 个文件）
 │   ├── request.ts       ★ 统一请求：拼 baseURL、带 token、拆 {code,data,message}
 │   ├── auth.ts          登录 / 当前用户
-│   ├── catalog.ts       课程树 / 全量词库 / 关卡词
+│   ├── catalog.ts       课程树 / 全量词库
 │   ├── learning.ts      提交拼写 / 词状态 / 到期复习 / 标记遗忘
-│   ├── progress.ts      每日任务 / 完成任务 / 断点保存 / 阶段与关卡
+│   ├── progress.ts      每日任务 / 完成任务 / 断点保存 / 阶段
 │   ├── home.ts          首页聚合
 │   └── words.ts         词库查询
 │

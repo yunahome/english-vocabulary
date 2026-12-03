@@ -24,19 +24,6 @@ export class ProgressController {
     return this.progressService.unlockNextStage(userId, stageId)
   }
 
-  @Get('levels')
-  getUserLevels(@CurrentUserId() userId: string) {
-    return this.progressService.getUserLevels(userId)
-  }
-
-  @Post('levels/:levelId/complete')
-  completeLevel(
-    @CurrentUserId() userId: string,
-    @Param('levelId') levelId: string,
-  ) {
-    return this.progressService.completeLevel(userId, levelId)
-  }
-
   @Get('daily-tasks')
   getDailyTasks(
     @CurrentUserId() userId: string,

@@ -11,8 +11,6 @@ import type {
   DailyTaskType,
   DailyTasksResultDto,
   SessionStatus,
-  UserLevelDto,
-  UserLevelStatus,
   UserStageDto,
   UserStageStatus,
 } from '@english-vocabulary/shared'
@@ -22,7 +20,6 @@ import {
 } from './progress-rules'
 import {
   autoUnlockStageIfReady,
-  completeLevelIfReady,
   findActiveStage,
 } from './progress-helpers'
 
@@ -142,60 +139,6 @@ export class ProgressService {
       status: updated.status as UserStageStatus,
       unlockedAt: updated.unlockedAt?.toISOString() ?? null,
       completedAt: updated.completedAt?.toISOString() ?? null,
-    }
-  }
-
-  /** 用户关卡进度 */
-  async getUserLevels(userId: string): Promise<UserLevelDto[]> {
-    const items = await this.prisma.userLevel.findMany({
-      where: { userId },
-      include: { level: true },
-      orderBy: { level: { sortOrder: 'asc' } },
-    })
-    return items.map((item) => ({
-      id: item.id,
-      levelId: item.levelId,
-      status: item.status as UserLevelStatus,
-      completedAt: item.completedAt?.toISOString() ?? null,
-    }))
-  }
-
-  /** 标记关卡完成：必须该关卡所有必学词义都已掌握，否则拒绝 */
-  async completeLevel(userId: string, levelId: string): Promise<UserLevelDto> {
-    // 校验与写入放在同一事务内，避免「校验通过后、写入前」掌握状态被并发改动的竞态窗口
-    await this.prisma.$transaction(async (tx) => {
-      const level = await tx.level.findUnique({ where: { id: levelId } })
-      if (!level) throw new NotFoundException('关卡不存在')
-
-      const senseIds = (
-        await tx.levelWord.findMany({
-          where: { levelId },
-          select: { wordSenseId: true },
-        })
-      ).map((item) => item.wordSenseId)
-      if (senseIds.length === 0) {
-        throw new BadRequestException('该关卡没有配置必学词，不能标记完成')
-      }
-      const masteredCount = await tx.userWord.count({
-        where: { userId, status: 'mastered', wordSenseId: { in: senseIds } },
-      })
-      if (masteredCount < senseIds.length) {
-        throw new BadRequestException(
-          `该关卡还有 ${senseIds.length - masteredCount} 个必学词义未掌握，不能标记完成`,
-        )
-      }
-
-      await completeLevelIfReady(tx, userId, levelId, new Date())
-    })
-
-    const done = await this.prisma.userLevel.findUniqueOrThrow({
-      where: { userId_levelId: { userId, levelId } },
-    })
-    return {
-      id: done.id,
-      levelId: done.levelId,
-      status: done.status as UserLevelStatus,
-      completedAt: done.completedAt?.toISOString() ?? null,
     }
   }
 

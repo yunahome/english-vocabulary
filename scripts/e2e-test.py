@@ -135,15 +135,8 @@ await p.$disconnect()}})()'''],
         # ---------- 4. 课程与词库 ----------
         cat = ok('/catalog/stages', tok)
         elem = cat[0]
-        unit = elem['units'][0]
-        levels = unit['levels']
-        check('课程树 Elementary 含 1 个 Unit 且 Level 数合理',
-              len(elem['units']) == 1 and 10 <= len(levels) <= 20,
-              f'units={len(elem["units"])} levels={len(levels)}')
-
-        lvl_words = ok(f'/catalog/levels/{levels[0]["id"]}/words', tok)
-        check('关卡词接口返回该关全部单词', lvl_words is not None and len(lvl_words) > 0,
-              f'len={len(lvl_words) if lvl_words else 0}')
+        check('课程树仅返回 Stage（无 Unit/Level）',
+              'units' not in elem, f'keys={list(elem.keys())}')
 
         stage_words = ok(f'/catalog/stages/{elem["id"]}/words', tok)
         check('阶段词接口返回阶段全部必学词',
@@ -267,10 +260,6 @@ await p.$disconnect()}})()'''],
               home is not None and home['newWordsLocked'] == (home['reviewDueCount'] > 0),
               f"locked={home['newWordsLocked']} due={home['reviewDueCount']}")
 
-        # ---------- 10.5 completeLevel 校验（须在全部掌握之前） ----------
-        st, _ = req(f'/progress/levels/{levels[-1]["id"]}/complete', {}, 'POST', tok)
-        check('completeLevel 未全部掌握时拒绝', st == 400, f'status={st}')
-
         # ---------- 11. 阶段解锁校验 ----------
         st, _ = req(f'/progress/stages/{elem["id"]}/unlock-next', {}, 'POST', tok)
         check('必学词未全部掌握时拒绝解锁下一阶段', st == 400, f'status={st}')
@@ -343,36 +332,6 @@ await p.$disconnect()}})()'''],
             home2 = ok('/home/summary', tok)
             check('今日新掌握数在掌握词后更新', home2 is not None and home2['todayMastered'] >= 1,
                   f"mastered={home2['todayMastered'] if home2 else None}")
-
-        # ---------- 12. 用户关卡进度 ----------
-        lv = ok('/progress/levels', tok)
-        check('用户关卡进度接口可用', lv is not None)
-        # completeLevel 未掌握时拒绝
-        first_level = levels[0]['id']
-        # 把该关卡全部词标记掌握后，submitWriting 应自动完成关卡
-        node_result = subprocess.run(
-            ['node', '--env-file-if-exists=../../.env', '-e',
-             f'''const {{PrismaClient}}=require('@prisma/client');
-(async()=>{{const p=new PrismaClient();
-const lw=await p.levelWord.findMany({{where:{{levelId:'{first_level}'}},select:{{wordSenseId:true}}}});
-for(const w of lw) await p.userWord.upsert({{where:{{userId_wordSenseId:{{userId:'{uid}',wordSenseId:w.wordSenseId}}}},
- create:{{userId:'{uid}',wordSenseId:w.wordSenseId,status:'mastered',masteredAt:new Date()}},
- update:{{status:'mastered',masteredAt:new Date()}}}});
-console.log(lw.length);await p.$disconnect()}})()'''],
-            cwd=os.path.join(ROOT, 'apps', 'server'), capture_output=True, text=True)
-        auto_sense = next(iter(ok(f'/catalog/levels/{first_level}/words', tok) or []), None)
-        if auto_sense:
-            aw = None
-            for cand in (ok('/catalog/words', tok) or []):
-                for sn in cand['senses']:
-                    if sn['id'] == auto_sense['id']:
-                        aw = cand['word']
-            ok('/learning/writing', tok, {
-                'wordSenseId': auto_sense['id'], 'inputAnswer': aw,
-                'isIndependent': True, 'attemptType': 'scheduled'})
-            lv_after = ok('/progress/levels', tok) or []
-            done = [x for x in lv_after if x['levelId'] == first_level and x['status'] == 'completed']
-            check('关卡全部掌握后自动标记完成', len(done) > 0, f'levels={lv_after[:2]}')
 
         # ---------- 12.5 边界：7 天间隔强校验 ----------
         # 用一个未掌握的词：设置 lastCorrectAt 为 2 天前，再次提交应不计掌握次数

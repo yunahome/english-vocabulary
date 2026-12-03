@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
 import type {
-  LevelDto,
-  LevelLearningItemDto,
   StageDto,
-  UnitDto,
   WordSenseDto,
   WordWithSensesDto,
 } from '@english-vocabulary/shared'
@@ -13,22 +10,11 @@ import type {
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** 课程树：Stage → Unit → Level */
+  /** 课程树：仅 Stage（学习阶段） */
   async getStages(): Promise<StageDto[]> {
     const stages = await this.prisma.stage.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
-      include: {
-        units: {
-          orderBy: { sortOrder: 'asc' },
-          include: {
-            levels: {
-              where: { isActive: true },
-              orderBy: { sortOrder: 'asc' },
-            },
-          },
-        },
-      },
     })
 
     return stages.map((stage) => ({
@@ -38,43 +24,7 @@ export class CatalogService {
       sortOrder: stage.sortOrder,
       description: stage.description,
       isActive: stage.isActive,
-      units: stage.units.map(
-        (unit): UnitDto => ({
-          id: unit.id,
-          stageId: unit.stageId,
-          name: unit.name,
-          sortOrder: unit.sortOrder,
-          levels: unit.levels.map(
-            (level): LevelDto => ({
-              id: level.id,
-              unitId: level.unitId,
-              name: level.name,
-              sortOrder: level.sortOrder,
-              isActive: level.isActive,
-            }),
-          ),
-        }),
-      ),
     }))
-  }
-
-  /** 某个关卡的学习项（按学习顺序）：词义 + 单词图片/音标/发音 */
-  async getLevelWords(levelId: string): Promise<LevelLearningItemDto[]> {
-    const links = await this.prisma.levelWord.findMany({
-      where: { levelId },
-      orderBy: { sortOrder: 'asc' },
-      include: { wordSense: { include: { word: true } } },
-    })
-    return links.map((link) => {
-      const sense = link.wordSense
-      return {
-        ...this.toSenseDto(sense),
-        word: sense.word.word,
-        phonetic: sense.word.phonetic,
-        imageUrl: sense.word.imageUrl,
-        pronunciationUrl: sense.word.pronunciationUrl,
-      }
-    })
   }
 
   /** 某个阶段的必学词义 */

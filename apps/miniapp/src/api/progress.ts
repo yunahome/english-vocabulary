@@ -1,6 +1,5 @@
 import type {
   DailyTasksResultDto,
-  UserLevelDto,
   UserStageDto,
 } from '@english-vocabulary/shared'
 import { request } from './request'
@@ -41,8 +40,3 @@ export function getUserStages(): Promise<UserStageDto[]> {
   })
 }
 
-export function getUserLevels(): Promise<UserLevelDto[]> {
-  return request<UserLevelDto[]>({
-    url: '/progress/levels',
-  })
-}

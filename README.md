@@ -9,9 +9,9 @@
 
 **工程骨架 + 核心学习闭环 MVP + 微信鉴权 + 学习断点恢复 + 最终词表，均已落地。**
 
-- 数据库 17 张业务表；前端 4 个 Tab + 4 个学习流程页；后端 REST 接口与业务规则全部打通。
+- 数据库 13 张业务表；前端 4 个 Tab + 4 个学习流程页；后端 REST 接口与业务规则全部打通。
 - PRD 第 14 章 MVP 17 项**全部实现**；补掌握模式已有独立入口。
-- **课程词库 1079 个必学词义**，来自「小学英语词汇图解+联想记忆法」基准词表，经过六项清洗（词性英文化、音标统一、列改名、例句翻译归位、英文释义补齐、中文释义去重）并按基准词表过滤。全部挂在 Elementary 阶段的 StageWord（阶段必学词）上；数据库中虽有 1 个 Unit / 11 个 Level 的历史分组（每 100 词一个），但 Unit/Level 不参与业务逻辑、非用户可感知的闯关。
+- **课程词库 1079 个必学词义**，来自「小学英语词汇图解+联想记忆法」基准词表，经过六项清洗（词性英文化、音标统一、列改名、例句翻译归位、英文释义补齐、中文释义去重）并按基准词表过滤。全部挂在 Elementary 阶段的 StageWord（阶段必学词）上；课程仅以 Stage 驱动学习（历史上的 Unit/Level 分组及其接口已移除）。
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
 - **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。进入 New Word 页自动播放一次发音。
 - **复习优先 + 统一复习口径**：首页锁、断点恢复、10 词弹窗前全部先复习；复习队列 = 到期词 ∪ 今日未完成复习任务（去重）。
@@ -66,12 +66,11 @@ english-vocabulary/
 │   │       └── build/mp-weixin/      # pnpm build 输出，生产用
 │   └── server/                       # NestJS 后端
 │       ├── prisma/
-│       │   ├── schema.prisma         # 17 张业务表
+│       │   ├── schema.prisma         # 13 张业务表
 │       │   ├── migrations/           # 迁移 SQL
 │       │   ├── seed.ts               # 建课程骨架（幂等；最终词表由 import-final 导入）
 │       │   ├── lesson-words-extra.ts # 扩展词表 80 个
 │       │   ├── pdf-words.json        # 墨典小学英语 1532 词（清洗后）
-│       │   ├── import-pdf-words.ts   # PDF 词表导入（幂等）
 │       │   ├── import-enrichment.ts  # 完整学习资料导入（幂等）
 │       │   └── import-final-wordlist.ts # 最终 1079 词表全量导入
 │       └── src/
@@ -98,9 +97,9 @@ english-vocabulary/
 
 ## 已实现功能
 
-### 数据库（17 张业务表）
+### 数据库（13 张业务表）
 
-课程（Stage / Unit / Level，其中 Unit/Level 为历史结构，仅 Stage 驱动学习）、词汇（Word / WordSense / WordForm）、关联（LevelWord / StageWord，仅 StageWord 驱动任务与解锁）、用户掌握（UserWord / WritingRecord）、进度与每日任务（UserStage / UserLevel / DailyLearning / DailyTask / ReviewRecord）、用户与鉴权。
+课程（Stage）、词汇（Word / WordSense / WordForm）、关联（StageWord，驱动每日任务与阶段解锁）、用户掌握（UserWord / WritingRecord）、进度与每日任务（UserStage / DailyLearning / DailyTask / ReviewRecord）、用户与鉴权。
 
 `WordSense` 除音标、词性、中英文释义、例句与翻译、记忆技巧外，还保留 `usageNotes`（用法说明）与 `sourceText`（原始资料文本）。
 
@@ -110,9 +109,9 @@ english-vocabulary/
 
 - `GET /api/health`：健康检查（公开）
 - `POST /api/auth/wechat/login`、`GET /api/auth/me`：微信登录与当前用户
-- `/api/catalog/*`：课程树、单词带词义、阶段词义（需登录；关卡接口为历史保留）
+- `/api/catalog/*`：课程树（Stage）、单词带词义、阶段词义（需登录）
 - `/api/learning/*`：提交拼写、掌握状态、到期复习、标记遗忘
-- `/api/progress/*`：阶段进度、每日任务生成与完成、断点保存（关卡进度接口为历史保留）
+- `/api/progress/*`：阶段进度、每日任务生成与完成、断点保存
 - `GET /api/home/summary`：首页一次性聚合数据
 - `GET /api/words`：词库查询（需登录；运行时写词接口已移除，课程词由脚本管理）
 - `GET /api/audio/:filename`：单词发音音频流（公开，支持 Range；文件名只允许 `[a-z0-9-].mp3`）

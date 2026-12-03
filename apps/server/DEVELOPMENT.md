@@ -60,7 +60,7 @@ export class LearningController {
 4. SubmitWritingDto         class-validator 校验字段（wordSenseId 非空、attemptType 只能是两种值）
 5. learning.service.ts      submitWriting()：调掌握规则、写库、触发自动解锁
 6. mastery-rules.ts         纯函数：判断这次答对算不算有效掌握
-7. progress-helpers.ts      掌握后：更新今日统计、自动完成关卡、自动解锁阶段
+7. progress-helpers.ts      掌握后：更新今日统计、自动解锁阶段
 8. PrismaService            执行 SQL
 9. TransformInterceptor     把 service 返回值包成 { code: 0, data, message: 'ok' }
 ```
@@ -93,25 +93,23 @@ apps/server/
 │   │   └── date-time.ts           时区处理：dateKeyInTimeZone / parseDateKey 等
 │   │
 │   ├── health/                    GET /health（公开，不带 token 也能调）
-│   ├── catalog/                   课程树查询（阶段/单元/关卡/词）
+│   ├── catalog/                   课程树查询（阶段/词）
 │   ├── learning/                  学习核心：提交拼写、掌握状态、到期复习、标记遗忘
 │   │   ├── mastery-rules.ts       ★ 纯函数：掌握判定的唯一入口（3 次正确、7 天间隔）
 │   │   └── dto/submit-writing.dto.ts
 │   ├── progress/                  进度与每日任务
 │   │   ├── progress-rules.ts      ★ 纯函数：按批取词、连续天数判定
-│   │   ├── progress-helpers.ts    ★ 共享逻辑：自动完成关卡、自动解锁阶段、今日掌握数
-│   │   └── progress.service.ts    阶段/关卡进度、每日任务生成与完成、断点保存
+│   │   ├── progress-helpers.ts    ★ 共享逻辑：自动解锁阶段、今日掌握数
+│   │   └── progress.service.ts    阶段进度、每日任务生成与完成、断点保存
 │   ├── home/                      GET /home/summary（首页一次性聚合，减少请求数）
 │   └── words/                     GET /words（词库查询；写接口已移除）
 │
 ├── prisma/
-│   ├── schema.prisma              ★ 数据库表结构定义（17 张表）
+│   ├── schema.prisma              ★ 数据库表结构定义（13 张表）
 │   ├── migrations/                历次迁移 SQL（版本控制）
 │   ├── seed.ts                    初始化课程骨架（最终词表由 import-final-wordlist.ts 导入）
-│   ├── import-pdf-words.ts        导入墨典 1532 词
 │   ├── import-enrichment.ts       导入完整学习资料
-│   ├── import-final-wordlist.ts   全量导入最终 1079 词表（当前在用）
-│   └── restructure-to-one-unit.ts 一次性结构迁移脚本（历史）
+│   └── import-final-wordlist.ts   全量导入最终 1079 词表（当前在用）
 │
 └── *.test.ts（在 src 各目录内）   单元测试，用 node:test，不需要额外测试框架
 ```
@@ -122,12 +120,12 @@ apps/server/
 |---|---|
 | `mastery-rules.ts` | 所有"这个词算不算掌握"的判断都在这，改掌握规则只改这里 |
 | `progress-rules.ts` | 每日任务按批生成、连续天数口径 |
-| `progress-helpers.ts` | 掌握一个词之后触发的连锁反应（完成关卡、解锁阶段、更新统计） |
+| `progress-helpers.ts` | 掌握一个词之后触发的连锁反应（解锁阶段、更新统计） |
 | `schema.prisma` | 数据结构真相之源，改表从这里开始 |
 
 ---
 
-## 三、数据库：17 张表怎么理解
+## 三、数据库：13 张表怎么理解
 
 `prisma/schema.prisma` 是表结构的唯一定义。Prisma 根据它生成 TypeScript 客户端，所以**改表不能只改数据库，要先改 schema**。
 
@@ -136,17 +134,17 @@ apps/server/
 | 分组 | 表 | 作用 |
 |---|---|---|
 | 用户 | `User` | 微信 openid、昵称、时区 |
-| 课程 | `Stage`、`Unit`、`Level` | 学段（小学/初中…）→ 单元 → 关卡 |
+| 课程 | `Stage` | 学段（小学/初中…） |
 | 词 | `Word`、`WordSense`、`WordForm` | 单词、词义（一个词可多义）、词形变化 |
-| 课程-词关联 | `LevelWord`、`StageWord` | 哪个关/阶段包含哪些词义，`sortOrder` 决定顺序 |
-| 用户学习 | `UserWord`、`WritingRecord`、`UserStage`、`UserLevel` | 每个词的掌握状态、每次答题历史、阶段/关卡完成状态 |
+| 课程-词关联 | `StageWord` | 哪个阶段包含哪些必学词义，`sortOrder` 决定顺序 |
+| 用户学习 | `UserWord`、`WritingRecord`、`UserStage` | 每个词的掌握状态、每次答题历史、阶段完成状态 |
 | 每日 | `DailyLearning`、`DailyTask`、`ReviewRecord` | 当日汇总、当日任务列表、复习记录 |
 | 早期联调（保留） | `LearningRecord` | 老版本遗留，主流程已不用 |
 
 ### 3.2 几个关键概念
 
 - **Word vs WordSense**：`Word` 是拼写（如 `lion`），`WordSense` 是词义（如"狮子"）。同名不同义是两个 WordSense。前端学习、答题、任务全部围绕 **WordSense ID**，不是 Word ID。
-- **StageWord vs LevelWord**：前者标记"这个词义属于小学必学"，后者标记"这个词义在第 3 关"。阶段解锁看 StageWord，关卡完成看 LevelWord。
+- **StageWord**：标记"这个词义属于某阶段必学"，每日任务与阶段解锁都看它。
 - **`isRequired`**：StageWord 上的布尔字段。首页进度和阶段解锁只统计 `isRequired=true` 的词，避免非必学词卡住解锁。
 - **状态字段都是字符串**（`UserWord.status`、`UserStage.status` 等），不是数据库枚举。取值约定在代码里：
   - `UserWord.status`: `not_started` / `learning` / `mastered`
@@ -157,8 +155,8 @@ apps/server/
 ### 3.3 当前数据规模（2026-11）
 
 ```
-Word 1079 / WordSense 1079 / StageWord 1079 / LevelWord 1079
-Stage 5 / Unit 1 / Level 11（每关 100 词，最后一关 79 词）
+Word 1079 / WordSense 1079 / StageWord 1079
+Stage 5（仅 Elementary 配置 1079 必学词，其余 4 阶段为空壳）
 ```
 
 ---
@@ -182,8 +180,7 @@ Stage 5 / Unit 1 / Level 11（每关 100 词，最后一关 79 词）
 | 方法 | 路径 | 作用 |
 |---|---|---|
 | GET | `/api/auth/me` | 当前登录用户 |
-| GET | `/api/catalog/stages` | 课程树（阶段→单元→关卡） |
-| GET | `/api/catalog/levels/:levelId/words` | 某关的词 |
+| GET | `/api/catalog/stages` | 课程树（仅阶段） |
 | GET | `/api/catalog/stages/:stageId/words` | 某阶段的必学词 |
 | GET | `/api/catalog/words` | 全量词库（前端缓存 24h） |
 | GET | `/api/words` | 词库查询（同上，保留接口） |
@@ -194,8 +191,6 @@ Stage 5 / Unit 1 / Level 11（每关 100 词，最后一关 79 词）
 | POST | `/api/progress/stages/init` | 初始化用户阶段状态（登录时自动调） |
 | GET | `/api/progress/stages` | 用户的阶段状态 |
 | POST | `/api/progress/stages/:stageId/unlock-next` | 手动解锁（一般不用，已自动化） |
-| GET | `/api/progress/levels` | 用户的关卡状态 |
-| POST | `/api/progress/levels/:levelId/complete` | 手动完成关卡（一般不用，已自动化） |
 | GET | `/api/progress/daily-tasks` | 当日任务 + 学习汇总 |
 | PUT | `/api/progress/daily-tasks/session` | 保存/清空断点 |
 | POST | `/api/progress/daily-tasks/:taskId/complete` | 完成某个每日任务 |
@@ -263,7 +258,6 @@ Stage 5 / Unit 1 / Level 11（每关 100 词，最后一关 79 词）
 
 ```
 submitWriting 掌握一个词
-   → completeLevelsForSense()：找出该词所属关卡，若该关所有词都 mastered → 标 completed，解锁下一关
    → autoUnlockStageIfReady()：若当前阶段所有必学词都 mastered
         → 当前阶段标 completed，下一阶段标 unlocked
    → incrementTodayMastered()：按用户时区把当天 masteredCount +1

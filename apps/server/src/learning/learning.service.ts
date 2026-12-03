@@ -14,7 +14,6 @@ import {
 } from './mastery-rules'
 import {
   autoUnlockStageIfReady,
-  completeLevelsForSense,
   incrementTodayMastered,
 } from '../progress/progress-helpers'
 
@@ -135,8 +134,7 @@ export class LearningService {
         if (justMastered) {
           await incrementTodayMastered(tx, userId, now, user.timezone)
         }
-        // 每次提交后检查关卡完成与阶段解锁（幂等）
-        await completeLevelsForSense(tx, userId, dto.wordSenseId, now)
+        // 每次提交后检查阶段解锁（幂等）
         await autoUnlockStageIfReady(tx, userId, now)
 
         return {

@@ -11,12 +11,6 @@ export class CatalogController {
     return this.catalogService.getStages()
   }
 
-  /** 关卡词汇 */
-  @Get('levels/:levelId/words')
-  getLevelWords(@Param('levelId') levelId: string) {
-    return this.catalogService.getLevelWords(levelId)
-  }
-
   /** 阶段必学词汇 */
   @Get('stages/:stageId/words')
   getStageWords(@Param('stageId') stageId: string) {

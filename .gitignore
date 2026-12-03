@@ -25,3 +25,6 @@ database/.pglite/
 
 __pycache__/
 *.pyc
+
+# 数据库备份（结构变更前的临时快照，不入库）
+data/backups/

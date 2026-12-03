@@ -4,7 +4,7 @@
  * 策略：
  * 1. 解析 data/integration/final-wordlist.json（由最终 Excel 导出）
  * 2. 按 word 建/更新 Word，按 wordId + definition 建/更新 WordSense，sortOrder = 行号
- * 3. 清空旧 LevelWord / StageWord，按行顺序重建（每 100 词一个 Level，追加到 Unit 1）
+ * 3. 清空旧 StageWord，按行顺序重建（阶段必学词，sortOrder = 行号）
  * 4. 迁移用户学习记录：按 old 词义的 word+definition 找到 new 词义 ID，重定向引用
  * 5. 无法映射的旧词义记录归档统计后删除（随 WordSense 级联）
  *
@@ -32,7 +32,6 @@ interface Row {
 
 const prisma = new PrismaClient()
 const LIST_PATH = path.resolve('../../data/integration/final-wordlist.json')
-const WORDS_PER_LEVEL = 100
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : ''
@@ -90,7 +89,6 @@ async function main() {
           prisma.userWord.count({ where: { wordSenseId: s.id } }),
           prisma.writingRecord.count({ where: { wordSenseId: s.id } }),
           prisma.dailyTask.count({ where: { wordSenseId: s.id } }),
-          prisma.levelWord.count({ where: { wordSenseId: s.id } }),
         ])
         if (refs.every((n) => n === 0)) await prisma.wordSense.delete({ where: { id: s.id } })
       }
@@ -119,37 +117,19 @@ async function main() {
   }
   console.log(`WordSense 新建 ${senseCreated}，最终 ${newSenseIds.length}`)
 
-  // ---- 3. 重建课程关联（LevelWord / StageWord）----
+  // ---- 3. 重建阶段必学词（StageWord）----
   const elementary = await prisma.stage.findUniqueOrThrow({ where: { code: 'ELEMENTARY' } })
-  const unit = await prisma.unit.findUniqueOrThrow({
-    where: { stageId_sortOrder: { stageId: elementary.id, sortOrder: 1 } },
-  })
 
-  await prisma.levelWord.deleteMany({ where: { level: { unitId: unit.id } } })
   await prisma.stageWord.deleteMany({ where: { stageId: elementary.id } })
-  console.log('已清空旧 LevelWord / StageWord')
+  console.log('已清空旧 StageWord')
 
-  const levelCount = Math.ceil(newSenseIds.length / WORDS_PER_LEVEL)
-  for (let i = 0; i < levelCount; i++) {
-    const level = await prisma.level.upsert({
-      where: { unitId_sortOrder: { unitId: unit.id, sortOrder: i + 1 } },
-      create: { unitId: unit.id, name: `Level ${i + 1}`, sortOrder: i + 1, isActive: true },
-      update: { isActive: true },
+  let sortOrderSeq = 1
+  for (const senseId of newSenseIds) {
+    await prisma.stageWord.create({
+      data: { stageId: elementary.id, wordSenseId: senseId, isRequired: true, sortOrder: sortOrderSeq++ },
     })
-    const batch = newSenseIds.slice(i * WORDS_PER_LEVEL, (i + 1) * WORDS_PER_LEVEL)
-    let seq = 0
-    for (const senseId of batch) {
-      await prisma.levelWord.create({ data: { levelId: level.id, wordSenseId: senseId, sortOrder: seq++ } })
-      await prisma.stageWord.create({
-        data: { stageId: elementary.id, wordSenseId: senseId, isRequired: true, sortOrder: i * WORDS_PER_LEVEL + seq },
-      })
-    }
-    console.log(`Level ${i + 1}: ${batch.length} 词`)
   }
-  // 删除多余 Level
-  const extra = await prisma.level.findMany({ where: { unitId: unit.id, sortOrder: { gt: levelCount } } })
-  for (const l of extra) await prisma.level.delete({ where: { id: l.id } })
-  console.log(`最终 ${levelCount} 个 Level`)
+  console.log(`最终 ${newSenseIds.length} 个阶段必学词`)
 
   // ---- 4. 迁移用户学习记录 ----
   const newSenses = await prisma.wordSense.findMany({
@@ -238,13 +218,12 @@ async function main() {
   const stats = {
     word: await prisma.word.count(),
     wordSense: await prisma.wordSense.count(),
-    levelWord: await prisma.levelWord.count(),
     stageWord: await prisma.stageWord.count(),
     userWord: await prisma.userWord.count(),
     writingRecord: await prisma.writingRecord.count(),
   }
   console.log('最终统计:', JSON.stringify(stats))
-  if (stats.wordSense !== rows.length || stats.levelWord !== rows.length) {
+  if (stats.wordSense !== rows.length || stats.stageWord !== rows.length) {
     throw new Error('导入数量不符，请检查')
   }
   console.log('导入完成')

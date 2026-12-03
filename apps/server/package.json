@@ -12,8 +12,6 @@
     "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
     "prisma:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "prisma:seed": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/seed.ts",
-    "prisma:import-pdf": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/import-pdf-words.ts",
-    "prisma:restructure": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/restructure-to-one-unit.ts",
     "prisma:import-enrichment": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/import-enrichment.ts",
     "prisma:import-final": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/import-final-wordlist.ts",
     "prisma:backfill-audio": "node --env-file-if-exists=../../.env ./node_modules/tsx/dist/cli.mjs prisma/backfill-audio-urls.ts"

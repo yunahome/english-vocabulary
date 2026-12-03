@@ -76,13 +76,10 @@ curl -X POST http://localhost:3000/api/words \
 ## 课程与词汇（catalog）
 
 ### GET /api/catalog/stages
-课程树：Stage → Unit → Level（当前 1 个 Stage / 1 个 Unit / 11 个 Level，按 sortOrder 排序）。
+课程树：仅 Stage（学习阶段），按 sortOrder 排序。当前 5 个阶段，仅 Elementary 配置了必学词。
 
 ### GET /api/catalog/words
 全部单词，每词带 `senses` 词义数组，以及 `imageUrl`（图片占位）、`pronunciationUrl`。
-
-### GET /api/catalog/levels/:levelId/words
-某关卡的学习项列表（按学习顺序）。每项 = 词义（definition / partOfSpeech / englishDefinition / example / exampleTranslation）+ 所属单词信息（word / phonetic / imageUrl / pronunciationUrl），可直接驱动 UI 图里的 New Word 和 Writing 页面。
 
 ### GET /api/catalog/stages/:stageId/words
 某阶段的必学词义（isRequired=true）。
@@ -148,12 +145,6 @@ curl -X POST http://localhost:3000/api/learning/writing \
 ### POST /api/progress/stages/:stageId/unlock-next
 当前阶段全部必学词义达到 mastered 后才允许完成当前阶段并解锁下一阶段。
 
-### GET /api/progress/levels
-关卡进度列表。
-
-### POST /api/progress/levels/:levelId/complete
-标记关卡完成，并解锁同一 Unit 的下一关。
-
 ### GET /api/progress/daily-tasks?date=YYYY-MM-DD
 获取/生成当日任务。已有则直接返回；没有则按**当前解锁阶段的必学词义（`StageWord`，`isRequired=true`）**生成新词任务，覆盖全部未学必学词（PRD 5.4：每日新词无固定上限，5 个只是最低要求），不再取全局 `WordSense` 前 5 个，避免旧示例词混入当日任务。date 省略为今天。
 
@@ -186,7 +177,7 @@ curl "http://localhost:3000/api/home/summary" \
 
 ## 小程序端数据组装说明
 
-`/api/learning/due` 与 `/api/learning/words` 只返回 `wordSenseId`。小程序端通过 `GET /api/catalog/words` 把词义 ID 反查成可展示的单词、释义与图片；新词学习则用 `GET /api/catalog/stages` 找到首个 Level，再调 `/api/catalog/levels/:id/words` 取完整学习项（词义 + 单词音标/图片/发音）。
+`/api/learning/due` 与 `/api/learning/words` 只返回 `wordSenseId`。小程序端通过 `GET /api/catalog/words` 把词义 ID 反查成可展示的单词、释义、图片与发音；新词任务来自 `GET /api/progress/daily-tasks`（后端按当前阶段的 `StageWord` 生成）。
 
 ## 说明
 
