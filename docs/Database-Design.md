@@ -13,11 +13,11 @@
 | 旧联调 | `User` | 用户（`openid` 唯一） |
 | 旧联调 | `LearningRecord` | 早期熟悉度记录，向后兼容保留 |
 | 课程 | `Stage` | 五个学习阶段（Elementary / Junior High / Senior High / CET-4 / IELTS） |
-| 课程 | `Unit` | 阶段内课程单元 |
-| 课程 | `Level` | 单元内闯关关卡 |
+| 课程 | `Unit` | 阶段内课程单元（历史结构，不参与业务逻辑） |
+| 课程 | `Level` | 关卡分组（历史结构，导入时每 100 词一个，仅后台记账，非用户可感知的闯关） |
 | 词汇 | `WordSense` | 单词的具体词义、词性、例句 |
 | 词汇 | `WordForm` | 词形变化 |
-| 关联 | `LevelWord` | 关卡 → 词义（`isRequired` / `sortOrder`） |
+| 关联 | `LevelWord` | 关卡 → 词义（`sortOrder`；历史结构，不驱动任务与解锁） |
 | 关联 | `StageWord` | 阶段必学词义（`isRequired` / `sortOrder`） |
 | 掌握 | `UserWord` | 用户 × 词义的掌握状态（唯一 `userId + wordSenseId`） |
 | 掌握 | `WritingRecord` | 每次拼写提交的完整历史 |

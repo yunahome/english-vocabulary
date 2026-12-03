@@ -13,7 +13,7 @@
 cp .env.example .env
 pnpm db:up
 pnpm db:migrate
-pnpm db:seed    # 建课程骨架（阶段/Unit/Level）
+pnpm db:seed    # 建课程骨架（5 阶段 + Unit/Level 历史结构；实际学习只用 Stage）
 pnpm --filter @english-vocabulary/server prisma:import-final  # 导入最终 1079 词表
 pnpm --filter @english-vocabulary/server prisma:backfill-audio  # 回填发音 URL（可选，音频已上传 COS）
 ```
