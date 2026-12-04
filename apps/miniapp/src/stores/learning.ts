@@ -815,10 +815,6 @@ export const useLearningStore = defineStore('learning', () => {
     return phase.value
   }
 
-  function goResult() {
-    finishForToday()
-  }
-
   /**
    * 清空会话内状态。keepUserId=true 时保留当前用户（用于跨日开启新会话），
    * 否则连 userId 一起清空。
@@ -884,7 +880,6 @@ export const useLearningStore = defineStore('learning', () => {
     persistSession,
     clearSession,
     exitAndSave,
-    goResult,
     reset,
   }
 })

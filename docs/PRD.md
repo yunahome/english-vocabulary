@@ -50,7 +50,7 @@
 - [x] 严格阶段解锁：`unlockNextStage` 校验当前阶段全部必学词义 mastered，否则拒绝解锁
 - [x] 7 天间隔服务端强校验：`mastery-rules.ts` 作为掌握规则唯一入口，相邻有效正确不足 7 天不计入（首次→第三次 ≥14 天由相邻间隔自然满足）
 - [x] 用户时区持久化：`User.timezone` + `dateKeyInTimeZone`，每日任务按用户自然日计算
-- [x] 单元测试 11 项：时区 / 掌握规则 / Token 签名与过期校验
+- [x] 单元测试 21 项：时区 / 掌握规则 / Token 签名与过期校验 / 批次选词
 
 ### M4：学习流程完善 ✅
 
@@ -71,7 +71,7 @@
 
 - 进度条：模板内内联 `??` + 可选链在小程序编译后属性名错位，导致 `width` 失效显示满格；改为 script 里的 computed 字符串（Daily Result / Progress 两页）。
 - 每日任务：按批生成（10 个/批）不再一次写上千条；当前阶段无剩余新词时不跨阶段补词（PRD 3.3 补掌握模式）。
-- 今日新掌握数：submitWriting 首次掌握时递增，completeDailyTask 按 masteredAt 重算。
+- 今日新掌握数：submitWriting 首次掌握时由 incrementTodayMastered 递增，不在 completeDailyTask 重算。
 - 连续天数：只统计真正完成过新词/复习/掌握的日子。
 - 阶段解锁：必学词全部掌握后由 submitWriting 自动解锁下一阶段（幂等）。
 - 当前有效阶段：只取 unlocked 且配置了必学词的阶段，跳过空壳/锁定阶段。

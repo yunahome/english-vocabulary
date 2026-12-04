@@ -14,7 +14,7 @@ Base URL：`http://localhost:3000/api`
 { "code": 503, "data": null, "message": "数据库连接失败，请确认 PostgreSQL 已启动且 DATABASE_URL 正确" }
 ```
 
-除健康检查、课程/词库读取和登录接口外，用户接口必须携带：
+除健康检查与登录接口外，所有接口（含课程/词库读取）都必须携带：
 
 ```http
 Authorization: Bearer <token>

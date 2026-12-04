@@ -48,7 +48,17 @@
 - 删除整套：`stores/index.ts`、`pages/index/index.vue`、`api/words.ts`、`pages.json` 注册、后端 `words.service.create()`、`create-word.dto.ts`、共享类型 `CreateWordInput`。
 - 保留只读 `GET /api/words` 接口（E2E 有断言、对外可用）。
 
-#### 5. 数据库操作与排障记录
+#### 5. 冗余排查与死代码清理（下午）
+
+- 全量排查冗余：Explore agent 穷举 + 只读数据库查询交叉验证，输出分类清单。
+- 删除死代码：shared 的 `WordDto`/`CreateUserInput`、缓存的 `refreshCatalogWords()`、store 的 `goResult()`（与 finishForToday 重复）。
+- 删除未用依赖：`vue-i18n`、`@nestjs/microservices`、`@nestjs/websockets`、`@nestjs/mapped-types`，`pnpm install --lockfile-only` 更新锁文件。
+- 删除空目录 4 个（`custom-tab-bar`、`catalog/dto`、`progress/dto`、`data/integration/batches`）与临时/备份文件 3 个（移入废纸篓可恢复）。
+- 订正过时文档：测试数字（单测 21/E2E 48/前端自测 14）、鉴权口径、已删页面引用、`words.controller.ts` 注释路径。
+- 排查结论（未改动，等确认）：`WordForm`/`ReviewRecord` 两表 0 行且零代码引用；`Word.lemma` 恒等于 word、`DailyTask.retryCount` 恒为 0——都可在单独一轮 migration 中清理（业务表 12→10）。
+- 项目未上线：后端跑本机、数据库在 Docker，云端部署是未勾选待办。
+
+#### 6. 数据库操作与排障记录
 
 - 每次结构变更都用容器内 `pg_dump` 备份到 `data/backups/`（已 gitignore），文件名带日期。
 - 用 Prisma Studio（`localhost:5555`）直观看 User / UserWord 表数据；用临时 tsx 脚本 + Prisma Client 直查真实数据（如确认 isRequired 全 true、200 条 WritingRecord 全 isIndependent=true）。

@@ -111,8 +111,8 @@ pnpm dev                             # 同时启动后端(:3000) + 小程序 wat
 
 ```bash
 pnpm typecheck                                   # 前后端类型检查
-pnpm --filter @english-vocabulary/server test   # 后端单测 20 项
-pnpm test:e2e                                    # E2E 52 项（需后端在 3000 跑着）
+pnpm --filter @english-vocabulary/server test   # 后端单测 21 项
+pnpm test:e2e                                    # E2E 48 项（需后端在 3000 跑着）
 ```
 
 改完业务逻辑至少跑 E2E。

@@ -47,13 +47,6 @@ export async function getCatalogWordsCached(): Promise<WordWithSensesDto[]> {
   return words
 }
 
-/** 主动刷新（词库变更后调用） */
-export async function refreshCatalogWords(): Promise<WordWithSensesDto[]> {
-  const words = await getCatalogWords()
-  writeCache(words)
-  return words
-}
-
 /** 退出登录时清理缓存，避免跨账号残留 */
 export function clearCatalogCache(): void {
   try {

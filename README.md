@@ -15,7 +15,7 @@
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
 - **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。进入 New Word 页自动播放一次发音。
 - **复习优先 + 统一复习口径**：首页锁、断点恢复、10 词弹窗前全部先复习；复习队列 = 到期词 ∪ 今日未完成复习任务（去重）。
-- 验证：**单测 21/21、E2E 52/52、前端自测 10/10**，typecheck 与 build 通过。
+- 验证：**单测 21/21、E2E 48/48、前端自测 14/14**，typecheck 与 build 通过。
 
 后续（未接入）：学习提醒、云端部署。
 
@@ -231,7 +231,7 @@ curl http://localhost:3000/api/catalog/stages   # 需登录态
 
 ```bash
 pnpm test:e2e                                    # 52 项
-pnpm --filter @english-vocabulary/server test     # 单测 20 项
+pnpm --filter @english-vocabulary/server test     # 单测 21 项
 pnpm typecheck
 ```
 

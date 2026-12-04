@@ -185,7 +185,7 @@ onMounted(async () => {
 
 ### 5.3 自定义导航栏
 
-除了 `pages/index`，所有页面都设了 `navigationStyle: "custom"`，意思是**微信不画顶部导航栏，页面自己画**。
+所有页面都设了 `navigationStyle: "custom"`，意思是**微信不画顶部导航栏，页面自己画**。
 
 `utils/nav.ts` 的 `getNavMetrics()` 负责算：
 

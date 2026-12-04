@@ -4,16 +4,6 @@
  * 都可以直接通过 `import type` 引用，不需要额外的构建步骤。
  */
 
-export interface WordDto {
-  id: string
-  word: string
-  phonetic: string | null
-  meaning: string
-  example: string | null
-  createdAt: string
-  updatedAt: string
-}
-
 export interface ApiResponse<T> {
   code: number
   data: T
@@ -66,11 +56,6 @@ export interface UserDto {
   nickname: string | null
   timezone: string
   createdAt: string
-}
-
-export interface CreateUserInput {
-  openid?: string
-  nickname?: string
 }
 
 export interface WechatLoginInput {
