@@ -69,16 +69,25 @@ export async function autoUnlockStageIfReady(
   })
   if (required.length === 0) return
 
-  // 快速短路：已掌握总数不足必学总数时无需逐一比对
-  const masteredCount = await tx.userWord.count({
-    where: { userId, status: 'mastered' },
+  // 快速短路：当前阶段必学词中已掌握数量不足必学总数时，无需逐一比对
+  const requiredWordSenseIds = required.map((r) => r.wordSenseId)
+  const masteredRequiredCount = await tx.userWord.count({
+    where: {
+      userId,
+      status: 'mastered',
+      wordSenseId: { in: requiredWordSenseIds },
+    },
   })
-  if (masteredCount < required.length) return
+  if (masteredRequiredCount < required.length) return
 
   const masteredIds = new Set(
     (
       await tx.userWord.findMany({
-        where: { userId, status: 'mastered' },
+        where: {
+          userId,
+          status: 'mastered',
+          wordSenseId: { in: requiredWordSenseIds },
+        },
         select: { wordSenseId: true },
       })
     ).map((item) => item.wordSenseId),

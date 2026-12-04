@@ -19,7 +19,6 @@ model Word {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  learningRecords LearningRecord[]
   senses          WordSense[]
   forms           WordForm[]
 
@@ -34,31 +33,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  learningRecords LearningRecord[]
   userWords       UserWord[]
   writingRecords  WritingRecord[]
   userStages      UserStage[]
   dailyLearnings  DailyLearning[]
   dailyTasks      DailyTask[]
   reviewRecords   ReviewRecord[]
-}
-
-model LearningRecord {
-  id             String    @id @default(uuid())
-  userId         String
-  wordId         String
-  familiarity    Int       @default(0)
-  reviewCount    Int       @default(0)
-  lastReviewedAt DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, wordId])
-  @@index([userId])
-  @@index([wordId])
 }
 
 // ===== 第一批：课程管理（Stage）=====

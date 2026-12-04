@@ -11,7 +11,7 @@ uni-app(Vue 3) + NestJS + PostgreSQL，背单词微信小程序。**前后端独
 | 项目总览 / 技术栈 / 目录 / 环境 | `README.md` |
 | 后端架构 / 业务规则 / 接口 / 排查 | `apps/server/DEVELOPMENT.md` |
 | 前端架构 / 状态机 / 页面导航 / 断点恢复 | `apps/miniapp/DEVELOPMENT.md` |
-| 数据库 13 张表结构真相之源 | `apps/server/prisma/schema.prisma` |
+| 数据库 12 张表结构真相之源 | `apps/server/prisma/schema.prisma` |
 | 产品需求 | `prd.md` |
 | API 接口完整清单 | `docs/API-Specification.md` |
 
@@ -149,7 +149,7 @@ english-vocabulary/
 │   │   └── dist/          # 编译产物（gitignore）
 │   └── server/            # NestJS 后端
 │       ├── prisma/
-│       │   ├── schema.prisma              # ★ 13 张业务表定义
+│       │   ├── schema.prisma              # ★ 12 张业务表定义
 │       │   └── import-final-wordlist.ts   # 全量导入 1079 词表
 │       └── src/
 │           ├── main.ts                    # 全局配置：前缀 /api、CORS、校验、拦截器、过滤器

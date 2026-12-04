@@ -3,7 +3,7 @@
 数据库：PostgreSQL 16（Docker 容器 `english-vocabulary-postgres`），ORM：Prisma 6.19.3。
 无 Docker 时可用 PGlite 通过 PostgreSQL 协议暴露 5432 端口，代码无需改动。
 
-## 当前表清单（13 张业务表）
+## 当前表清单（12 张业务表）
 
 完整定义见 `apps/server/prisma/schema.prisma`，迁移 SQL 见 `apps/server/prisma/migrations/`。
 
@@ -11,7 +11,6 @@
 | --- | --- | --- |
 | 旧联调 | `Word` | 单词词条（含 `lemma` / `imageUrl` / `pronunciationUrl`） |
 | 旧联调 | `User` | 用户（`openid` 唯一） |
-| 旧联调 | `LearningRecord` | 早期熟悉度记录，向后兼容保留 |
 | 课程 | `Stage` | 五个学习阶段（Elementary / Junior High / Senior High / CET-4 / IELTS） |
 | 词汇 | `WordSense` | 单词的具体词义、词性、例句 |
 | 词汇 | `WordForm` | 词形变化 |
