@@ -49,9 +49,9 @@ export class HomeService {
 
     let currentStage: HomeSummaryDto['currentStage'] = null
     if (current) {
-      // 只统计 isRequired=true 的必学词义，与阶段解锁口径一致
+      // 阶段内所有词都算必学，与阶段解锁口径一致
       const totalWords = await this.prisma.stageWord.count({
-        where: { stageId: current.stageId, isRequired: true },
+        where: { stageId: current.stageId },
       })
       // 已学习词：UserWord 有记录即算（含 learning / mastered 等状态），
       // 与顶部 Words Mastered（只算真正掌握）区分开。
@@ -61,7 +61,7 @@ export class HomeService {
       })
       const learnedIdSet = new Set(learnedSenseIds.map((l) => l.wordSenseId))
       const stageSenseIds = await this.prisma.stageWord.findMany({
-        where: { stageId: current.stageId, isRequired: true },
+        where: { stageId: current.stageId },
         select: { wordSenseId: true },
       })
       const learnedWords = stageSenseIds.filter((s) => learnedIdSet.has(s.wordSenseId)).length

@@ -90,7 +90,7 @@ export class ProgressService {
 
     const [requiredWords, masteredWords] = await Promise.all([
       this.prisma.stageWord.findMany({
-        where: { stageId, isRequired: true },
+        where: { stageId },
         select: { wordSenseId: true },
       }),
       this.prisma.userWord.findMany({
@@ -244,7 +244,7 @@ export class ProgressService {
       let senseIds: string[] = []
       if (current) {
         const stageWords = await tx.stageWord.findMany({
-          where: { stageId: current.stageId, isRequired: true },
+          where: { stageId: current.stageId },
           orderBy: { sortOrder: 'asc' },
         })
         // PRD 3.3 补掌握模式：当前阶段新词全部学完后不再生成新词任务，

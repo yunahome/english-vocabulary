@@ -126,7 +126,7 @@ async function main() {
   let sortOrderSeq = 1
   for (const senseId of newSenseIds) {
     await prisma.stageWord.create({
-      data: { stageId: elementary.id, wordSenseId: senseId, isRequired: true, sortOrder: sortOrderSeq++ },
+      data: { stageId: elementary.id, wordSenseId: senseId, sortOrder: sortOrderSeq++ },
     })
   }
   console.log(`最终 ${newSenseIds.length} 个阶段必学词`)

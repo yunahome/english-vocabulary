@@ -111,7 +111,6 @@ model StageWord {
   id          String   @id @default(uuid()) @db.Uuid
   stageId     String   @db.Uuid
   wordSenseId String   @db.Uuid
-  isRequired  Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
 

@@ -144,7 +144,7 @@ apps/server/
 
 - **Word vs WordSense**：`Word` 是拼写（如 `lion`），`WordSense` 是词义（如"狮子"）。同名不同义是两个 WordSense。前端学习、答题、任务全部围绕 **WordSense ID**，不是 Word ID。
 - **StageWord**：标记"这个词义属于某阶段必学"，每日任务与阶段解锁都看它。
-- **`isRequired`**：StageWord 上的布尔字段。首页进度和阶段解锁只统计 `isRequired=true` 的词，避免非必学词卡住解锁。
+- **阶段内每个词都是必学**：StageWord 关联表中的词全部参与首页进度、每日任务与阶段解锁，没有"非必学"标记。
 - **状态字段都是字符串**（`UserWord.status`、`UserStage.status` 等），不是数据库枚举。取值约定在代码里：
   - `UserWord.status`: `not_started` / `learning` / `mastered`
   - `UserStage.status`: `locked` / `unlocked` / `completed`

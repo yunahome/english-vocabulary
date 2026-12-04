@@ -347,10 +347,9 @@ async function main() {
       create: {
         stageId: elementary.id,
         wordSenseId: sense.id,
-        isRequired: true,
         sortOrder: index + 1,
       },
-      update: { isRequired: true },
+      update: {},
     })
   }
   console.log(`Seeded ${lessonWords.length} lesson words into StageWord.`)

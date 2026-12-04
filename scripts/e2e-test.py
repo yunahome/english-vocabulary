@@ -269,7 +269,7 @@ await p.$disconnect()}})()'''],
             ['node', '--env-file-if-exists=../../.env', '-e',
              f'''const {{PrismaClient}}=require('@prisma/client');
 (async()=>{{const p=new PrismaClient();
-const sw=await p.stageWord.findMany({{where:{{stageId:'{elem["id"]}',isRequired:true}},select:{{wordSenseId:true}}}});
+const sw=await p.stageWord.findMany({{where:{{stageId:'{elem["id"]}'}},select:{{wordSenseId:true}}}});
 for(const w of sw){{
  await p.userWord.upsert({{where:{{userId_wordSenseId:{{userId:'{uid}',wordSenseId:w.wordSenseId}}}},
   create:{{userId:'{uid}',wordSenseId:w.wordSenseId,status:'mastered',masteredAt:new Date()}},

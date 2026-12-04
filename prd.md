@@ -620,7 +620,6 @@ Profile 页面建议包括：
 - stage_id
 - word_sense_id
 - is_new_teaching
-- is_required
 
 ## 11.6 UserStage
 
@@ -719,7 +718,6 @@ Profile 页面建议包括：
 - task_status
 - sequence
 - completed_at
-- is_required
 - retry_count
 
 `task_type`：

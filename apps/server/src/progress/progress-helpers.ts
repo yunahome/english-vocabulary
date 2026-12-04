@@ -38,7 +38,7 @@ export async function findActiveStage(
   })
   for (const item of stages) {
     const requiredCount = await tx.stageWord.count({
-      where: { stageId: item.stageId, isRequired: true },
+      where: { stageId: item.stageId },
     })
     if (requiredCount > 0) {
       return { stageId: item.stageId, sortOrder: item.stage.sortOrder }
@@ -64,7 +64,7 @@ export async function autoUnlockStageIfReady(
   if (!current) return
 
   const required = await tx.stageWord.findMany({
-    where: { stageId: current.stageId, isRequired: true },
+    where: { stageId: current.stageId },
     select: { wordSenseId: true },
   })
   if (required.length === 0) return

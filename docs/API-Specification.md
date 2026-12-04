@@ -82,7 +82,7 @@ curl -X POST http://localhost:3000/api/words \
 全部单词，每词带 `senses` 词义数组，以及 `imageUrl`（图片占位）、`pronunciationUrl`。
 
 ### GET /api/catalog/stages/:stageId/words
-某阶段的必学词义（isRequired=true）。
+某阶段的全部词义（阶段内每个词都是必学）。
 
 ## 单词发音音频（audio）
 
@@ -146,7 +146,7 @@ curl -X POST http://localhost:3000/api/learning/writing \
 当前阶段全部必学词义达到 mastered 后才允许完成当前阶段并解锁下一阶段。
 
 ### GET /api/progress/daily-tasks?date=YYYY-MM-DD
-获取/生成当日任务。已有则直接返回；没有则按**当前解锁阶段的必学词义（`StageWord`，`isRequired=true`）**生成新词任务，覆盖全部未学必学词（PRD 5.4：每日新词无固定上限，5 个只是最低要求），不再取全局 `WordSense` 前 5 个，避免旧示例词混入当日任务。date 省略为今天。
+获取/生成当日任务。已有则直接返回；没有则按**当前解锁阶段的全部词义（`StageWord`，阶段内每个词都是必学）**生成新词任务，覆盖全部未学词（PRD 5.4：每日新词无固定上限，5 个只是最低要求），不再取全局 `WordSense` 前 5 个，避免旧示例词混入当日任务。date 省略为今天。
 
 ### PUT /api/progress/daily-tasks/session
 保存学习断点（PRD 7.2）。body：`{ session: string, status?: string, date?: string }`，`session` 为客户端序列化的位置快照（阶段/队列/当前词/索引/弹窗态/统计）。写入 `DailyLearning.lastLearningPosition` 与 `sessionStatus`，通过 `GET /api/progress/daily-tasks` 读回。传空字符串表示完成/清空。

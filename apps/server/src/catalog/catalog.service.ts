@@ -27,10 +27,10 @@ export class CatalogService {
     }))
   }
 
-  /** 某个阶段的必学词义 */
+  /** 某个阶段的所有词义（阶段内每个词都是必学） */
   async getStageWords(stageId: string): Promise<WordSenseDto[]> {
     const links = await this.prisma.stageWord.findMany({
-      where: { stageId, isRequired: true },
+      where: { stageId },
       orderBy: { sortOrder: 'asc' },
       include: { wordSense: true },
     })
