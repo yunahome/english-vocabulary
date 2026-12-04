@@ -94,7 +94,6 @@ export interface AuthSessionDto {
 export interface SubmitWritingInput {
   wordSenseId: string
   inputAnswer: string
-  isIndependent?: boolean
   attemptType?: 'scheduled' | 'immediate_retry'
   retryOfRecordId?: string
 }
@@ -102,7 +101,6 @@ export interface SubmitWritingInput {
 export interface WritingResultDto {
   recordId: string
   isCorrect: boolean
-  isIndependent: boolean
   isValidMasteryAttempt: boolean
   correctStreak: number
   status: 'not_started' | 'learning' | 'mastered'

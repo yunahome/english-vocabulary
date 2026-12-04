@@ -178,7 +178,7 @@ await p.$disconnect()}})()'''],
                     w = {'id': s['id'], 'word': cand['word']}
         ok_resp = ok('/learning/writing', tok, {
             'wordSenseId': target['wordSenseId'], 'inputAnswer': w['word'],
-            'isIndependent': True, 'attemptType': 'scheduled'})
+            'attemptType': 'scheduled'})
         check('首次正确拼写记 1 次有效正确',
               ok_resp is not None and ok_resp.get('correctStreak') == 1 and not ok_resp.get('mastered'),
               str(ok_resp))
@@ -186,14 +186,14 @@ await p.$disconnect()}})()'''],
         # 立即重试不计次数
         retry = ok('/learning/writing', tok, {
             'wordSenseId': target['wordSenseId'], 'inputAnswer': w['word'],
-            'isIndependent': True, 'attemptType': 'immediate_retry'})
+            'attemptType': 'immediate_retry'})
         check('立即重试不累计掌握次数',
               retry is not None and retry.get('correctStreak') == 1, str(retry))
 
         # 答错清零
         wrong = ok('/learning/writing', tok, {
             'wordSenseId': target['wordSenseId'], 'inputAnswer': 'zzz-wrong',
-            'isIndependent': True, 'attemptType': 'scheduled'})
+            'attemptType': 'scheduled'})
         check('答错清零连续正确次数',
               wrong is not None and wrong.get('correctStreak') == 0, str(wrong))
 
@@ -201,7 +201,7 @@ await p.$disconnect()}})()'''],
         # 到期词未消化前不能完成新词任务——先模拟用户重新答对，让词脱离到期态。
         ok('/learning/writing', tok, {
             'wordSenseId': target['wordSenseId'], 'inputAnswer': w['word'],
-            'isIndependent': True, 'attemptType': 'scheduled'})
+            'attemptType': 'scheduled'})
 
         # 任务完成
         st, res = req(f'/progress/daily-tasks/{target["id"]}/complete', {}, 'POST', tok)
@@ -290,7 +290,7 @@ await p.$disconnect()}})()'''],
                     any_word = cand['word']
         unlock_res = ok('/learning/writing', tok, {
             'wordSenseId': any_sense, 'inputAnswer': any_word,
-            'isIndependent': True, 'attemptType': 'scheduled'})
+            'attemptType': 'scheduled'})
         stages_after = ok('/progress/stages', tok) or []
         elementary_after = next((x for x in stages_after if x['stageId'] == elem['id']), None)
         junior_after = next((x for x in stages_after if x['stageId'] != elem['id'] and x['status'] == 'unlocked'), None)
@@ -327,7 +327,7 @@ await p.$disconnect()}})()'''],
                 cwd=os.path.join(ROOT, 'apps', 'server'), capture_output=True, text=True)
             result = ok('/learning/writing', tok, {
                 'wordSenseId': sense_id, 'inputAnswer': fw,
-                'isIndependent': True, 'attemptType': 'scheduled'})
+                'attemptType': 'scheduled'})
             check('提交后词义达到掌握', result is not None and result.get('mastered') is True, str(result))
             home2 = ok('/home/summary', tok)
             check('今日新掌握数在掌握词后更新', home2 is not None and home2['todayMastered'] >= 1,
@@ -356,7 +356,7 @@ await p.$disconnect()}})()"""],
                 cwd=os.path.join(ROOT, 'apps', 'server'), capture_output=True, text=True)
             gap = ok('/learning/writing', tok, {
                 'wordSenseId': gap_sense, 'inputAnswer': gap_word,
-                'isIndependent': True, 'attemptType': 'scheduled'})
+                'attemptType': 'scheduled'})
             check('相邻有效正确间隔不足 7 天不计数',
                   gap is not None and gap.get('isValidMasteryAttempt') is False
                   and gap.get('correctStreak') == 0, str(gap))

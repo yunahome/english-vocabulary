@@ -107,7 +107,7 @@ curl -H 'Range: bytes=0-99' http://localhost:3000/api/audio/apple.mp3
 提交一次拼写测试。后端根据历史判断是否为有效掌握尝试：
 
 - 每次测试都写入 `WritingRecord`，保留完整历史。
-- **只有「独立作答 且 attemptType=scheduled」才计入有效掌握次数**；`immediate_retry`（立即重试）不计。
+- **只有 `attemptType=scheduled` 才计入有效掌握次数**；`immediate_retry`（立即重试）不计。
 - 服务端根据数据库标准答案判断拼写是否正确，客户端不能上传 `isCorrect`。
 - 有效且正确，且距离上次有效答对至少 **7 天** → `correctStreak + 1`；连续 **3 次**有效正确 → 标记 `mastered`。
 - 有效正确后 `nextReviewAt` = 现在 + **7 天**；达到 mastered 后退出普通自动复习队列。

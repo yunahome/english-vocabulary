@@ -529,7 +529,6 @@ export const useLearningStore = defineStore('learning', () => {
     const payload = {
       wordSenseId: item.wordSenseId, // 哪个词义（不是单词拼写：同名不同义是两个 WordSense）
       inputAnswer: input, // 用户拼的字符串，只发「事实」，是否正确由后端算
-      isIndependent: true, // 是否独立作答（看提示/答案后拼的算 false）
       attemptType: isRetry ? ('immediate_retry' as const) : ('scheduled' as const), // scheduled 计入掌握；immediate_retry 不计入（答错后当场重来）
     }
     let result: WritingResultDto

@@ -26,7 +26,7 @@ export class LearningService {
    *
    * 业务规则（来自 step1.md 第 7 节）：
    * - 每次测试都写入 WritingRecord，保留完整历史。
-   * - 只有「独立作答 且 计划测试」才计入有效掌握次数；立即重试不计。
+   * - 只有计划测试（scheduled）才计入有效掌握次数；立即重试不计。
    * - 有效且正确 → correctStreak + 1；连续达到 3 次 → 标记 mastered。
    * - 每次正确后设置 nextReviewAt = 现在 + 7 天。
    * - 答错 → correctStreak 归零。
@@ -36,7 +36,6 @@ export class LearningService {
     userId: string,
     dto: SubmitWritingDto,
   ): Promise<WritingResultDto> {
-    const isIndependent = dto.isIndependent ?? true
     const attemptType = dto.attemptType ?? 'scheduled'
     const now = new Date()
 
@@ -76,7 +75,6 @@ export class LearningService {
           sense.word.word.trim().toLowerCase()
         const decision = evaluateWritingAttempt({
           isCorrect,
-          isIndependent,
           attemptType,
           now,
           current: snapshot,
@@ -88,7 +86,6 @@ export class LearningService {
             wordSenseId: dto.wordSenseId,
             inputAnswer: dto.inputAnswer,
             isCorrect,
-            isIndependent,
             attemptType,
             isValidMasteryAttempt: decision.isValidMasteryAttempt,
             retryOfRecordId: dto.retryOfRecordId ?? null,
@@ -140,7 +137,6 @@ export class LearningService {
         return {
           recordId: record.id,
           isCorrect,
-          isIndependent,
           isValidMasteryAttempt: decision.isValidMasteryAttempt,
           correctStreak: decision.correctStreak,
           status: userWord.status as WritingResultDto['status'],

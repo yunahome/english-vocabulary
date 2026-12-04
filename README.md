@@ -120,7 +120,7 @@ english-vocabulary/
 
 ### 业务规则
 
-- 每次测试写入 `WritingRecord` 保留完整历史；只有「独立作答 + `scheduled`」计入有效掌握，`immediate_retry` 不计。
+- 每次测试写入 `WritingRecord` 保留完整历史；只有 `scheduled` 计入有效掌握，`immediate_retry`（答错后重试）不计。
 - 连续 3 次**有效**正确才算 mastered，相邻有效正确间隔至少 7 天；答错 streak 清零，标记遗忘回退状态。
 - 阶段解锁严格校验：当前阶段全部必学词义 mastered 才自动解锁下一阶段（`submitWriting` 触发，幂等）。
 - 每日新词任务按当前阶段 `StageWord` 生成，**10 词/批**，不从其它阶段补词；本阶段学完进入补掌握模式（只安排未掌握词复习）。

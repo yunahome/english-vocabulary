@@ -158,7 +158,6 @@ model WritingRecord {
   wordSenseId           String   @db.Uuid
   inputAnswer           String
   isCorrect             Boolean
-  isIndependent         Boolean  @default(true)
   attemptType           String   @default("scheduled")
   isValidMasteryAttempt Boolean  @default(true)
   retryOfRecordId       String?  @db.Uuid

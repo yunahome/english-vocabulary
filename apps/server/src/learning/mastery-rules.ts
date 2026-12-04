@@ -14,7 +14,6 @@ export interface MasterySnapshot {
 
 export interface WritingAttemptInput {
   isCorrect: boolean
-  isIndependent: boolean
   attemptType: 'scheduled' | 'immediate_retry'
   now: Date
   current: MasterySnapshot | null
@@ -55,11 +54,11 @@ export function evaluateWritingAttempt(input: WritingAttemptInput): MasteryDecis
     clearForgotten: false,
   }
 
-  // ③ 闸门1：非独立 或 非计划测试 → 直接出局（放在最前，所以 immediate_retry 永远摸不到 mastered）
-  if (!input.isIndependent || input.attemptType !== 'scheduled') {
+  // ③ 闸门1：非计划测试 → 直接出局（放在最前，所以 immediate_retry 永远摸不到 mastered）
+  if (input.attemptType !== 'scheduled') {
     return {
       ...unchanged,
-      reason: '立即重试或非独立作答，不计入有效掌握次数',
+      reason: '立即重试不计入有效掌握次数',
     }
   }
 

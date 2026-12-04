@@ -1,5 +1,4 @@
 import {
-  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -17,10 +16,6 @@ export class SubmitWritingDto implements SubmitWritingInput {
   @IsNotEmpty()
   @MaxLength(200)
   inputAnswer!: string
-
-  @IsOptional()
-  @IsBoolean()
-  isIndependent?: boolean
 
   @IsOptional()
   @IsIn(['scheduled', 'immediate_retry'])
