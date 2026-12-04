@@ -63,15 +63,7 @@ curl http://localhost:3000/api/health
 curl http://localhost:3000/api/words
 ```
 
-## POST /api/words
-
-新增单词。
-
-```bash
-curl -X POST http://localhost:3000/api/words \
-  -H 'Content-Type: application/json' \
-  -d '{"word":"persist","meaning":"坚持；持续","phonetic":"/pərˈsɪst/","example":"Keep practicing and persist."}'
-```
+> 注：`POST /api/words`（运行时写词接口）已移除，课程词统一由 `prisma/seed.ts` 与 `import-final-wordlist.ts` 脚本管理。
 
 ## 课程与词汇（catalog）
 

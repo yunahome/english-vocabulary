@@ -63,12 +63,6 @@
         "navigationStyle": "custom",
         "backgroundColor": "#fffaf2"
       }
-    },
-    {
-      "path": "pages/index/index",
-      "style": {
-        "navigationBarTitleText": "我的单词本"
-      }
     }
   ],
   "tabBar": {

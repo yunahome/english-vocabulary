@@ -56,8 +56,7 @@ english-vocabulary/
 │   │   │   │   ├── review/           # 流程页：复习拼写
 │   │   │   │   ├── word-learning/    # 流程页：新词学习
 │   │   │   │   ├── writing/          # 流程页：拼写测试
-│   │   │   │   ├── daily-result/     # 流程页：每日总结
-│   │   │   │   └── index/            # 早期联调页（保留）
+│   │   │   │   └── daily-result/     # 流程页：每日总结
 │   │   │   ├── static/assets/        # 从 UI 设计稿裁出的插画与图标
 │   │   │   ├── pages.json            # 页面路由 + 原生 tabBar
 │   │   │   └── manifest.json         # 微信 AppID 等原生配置

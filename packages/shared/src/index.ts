@@ -14,13 +14,6 @@ export interface WordDto {
   updatedAt: string
 }
 
-export interface CreateWordInput {
-  word: string
-  meaning: string
-  phonetic?: string
-  example?: string
-}
-
 export interface ApiResponse<T> {
   code: number
   data: T

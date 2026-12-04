@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../prisma.service'
-import { CreateWordDto } from './dto/create-word.dto'
 
 @Injectable()
 export class WordsService {
@@ -10,9 +9,5 @@ export class WordsService {
     return this.prisma.word.findMany({
       orderBy: { createdAt: 'desc' },
     })
-  }
-
-  create(dto: CreateWordDto) {
-    return this.prisma.word.create({ data: dto })
   }
 }

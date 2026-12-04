@@ -63,13 +63,11 @@ src/
 │   ├── catalog.ts       课程树 / 全量词库
 │   ├── learning.ts      提交拼写 / 词状态 / 到期复习 / 标记遗忘
 │   ├── progress.ts      每日任务 / 完成任务 / 断点保存 / 阶段
-│   ├── home.ts          首页聚合
-│   └── words.ts         词库查询
+│   └── home.ts          首页聚合
 │
-├── stores/              状态管理（3 个）
+├── stores/              状态管理（2 个）
 │   ├── user.ts          ★ 登录态、token、in-flight Promise
-│   ├── learning.ts      ★★ 学习会话状态机（最复杂，见第六节）
-│   └── index.ts         word store（早期联调遗留，主流程未用）
+│   └── learning.ts      ★★ 学习会话状态机（最复杂，见第六节）
 │
 ├── utils/
 │   ├── nav.ts           ★ 自定义导航高度 + 阶段→页面跳转 + 图片映射
@@ -85,8 +83,7 @@ src/
 │   ├── review/           流程页：复习拼写
 │   ├── word-learning/    流程页：新词展示
 │   ├── writing/          流程页：拼写测试 + 10 词弹窗
-│   ├── daily-result/     流程页：每日总结
-│   └── index/            早期联调页（保留，不在 tabBar）
+│   └── daily-result/     流程页：每日总结
 │
 └── static/
     ├── tab-*.png         8 个 Tab 图标（由 apps/miniapp/scripts/gen-tab-icons.mjs 生成）

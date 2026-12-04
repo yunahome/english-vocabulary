@@ -2,11 +2,94 @@
 
 按日期记录项目的重要变更、决策与排障过程。新记录追加在最前面。
 
+> **约定**：每次修改代码并提交前，都要把本次变更追加到本文件对应日期的章节下（没有当天章节就新建一个），与 README 同步更新。
+
+- [2026-12-04](#2026-12-04) — 死代码大清理：Unit/Level、LearningRecord、isIndependent、isRequired、早期联调页
+- [2026-12-03](#2026-12-03) — 需求文档对齐实际实现、删除选择题需求、移除 Unit/Level、修正核心闭环
 - [2026-12-01](#2026-12-01) — 复习优先、10 词弹窗重做、自动播放、今日统计口径、统一复习口径
 - [2026-11-30](#2026-11-30) — 单词发音音频接入（edge-tts + COS）、真机发布链路打通、文档同步、三轮代码审查
 - [2026-11-27](#2026-11-27) — 最终词表导入 1079 词、后端/前端严重问题修复、开发文档、代码审查
 - [2026-11-26](#2026-11-26) — 核心学习闭环 MVP、10 词弹窗、断点恢复、PDF 词表、课程结构重组
 - [2026-11-25](#2026-11-25) — 项目初始化（monorepo + 前后端骨架）、Docker/PGlite、微信登录、首页统计
+
+---
+
+## 2026-12-04
+
+### 一句话总结
+
+系统性清理历史遗留的死表/死字段/死页面：Unit/Level、LearningRecord、isIndependent、isRequired、早期联调页全部移除，业务表从 17 张精简到 12 张，数据模型与"5 阶段 + 阶段词"的设计完全一致。
+
+### 主要工作
+
+#### 1. 移除 LearningRecord 表（`dc5af37`）
+
+- 该表由最初的 init migration 创建，早已被 `UserWord` 取代：全项目零代码引用、表内 0 行数据。
+- 备份 → schema 删模型及 User/Word 两处反向关系字段 → migration `20261204120000_remove_learning_record` → 文档 13→12 张表。
+- 教训：删模型要检查**所有模型**的反向关系字段（User 和 Word 都有），漏掉 Word 会导致 `prisma validate` 报错。
+
+#### 2. 移除 isIndependent 辅助拼写死开关（`13ee439`）
+
+- 项目从未提供"看提示/答案后拼写"的交互，前端永远传 `true`，数据库 200 条记录也全为 `true`——纯死开关。
+- 删除：schema 字段 + migration `20261204121500` + DTO/共享类型/service/mastery-rules 门禁/8 处单测 + 前端传参 + E2E 7 处。
+- **保留** `attemptType` 与 `immediate_retry` 机制——"答错后重试不计掌握"是核心规则。
+- 文档区分两种"独立拼写"：核心闭环里的（用户自己拼写）保留，和字段绑定的"独立作答才计掌握"删除。
+
+#### 3. 移除 isRequired 必学词开关（`c47c322`）
+
+- 全量调查（Explore agent + 只读 SQL 核实）：1079 条 StageWord **全部** `isRequired=true`，从未出现 false。
+- 关键区分：`isRequired` 字段（死开关，可删）vs `StageWord` 关联表（阶段→词映射 + sortOrder，删了课程结构就崩，必须保留）。
+- 删除 7 处 `isRequired: true` 过滤（阶段词接口/首页进度×2/解锁校验/每日选词/有效阶段判定/自动解锁）+ seed/import 赋值 + E2E 1 处 + migration `20261204150000`。
+- 所有词都是必学 → 代码改为查该阶段全部 StageWord，行为不变。
+
+#### 4. 删除早期联调页（本轮，待提交）
+
+- `stores/index.ts`（word store）只被 `pages/index/index.vue`（早期联调页）使用，该页不在 tabBar、无任何入口跳转，且依赖已删除的 `POST /api/words`——功能早已坏掉。
+- 删除整套：`stores/index.ts`、`pages/index/index.vue`、`api/words.ts`、`pages.json` 注册、后端 `words.service.create()`、`create-word.dto.ts`、共享类型 `CreateWordInput`。
+- 保留只读 `GET /api/words` 接口（E2E 有断言、对外可用）。
+
+#### 5. 数据库操作与排障记录
+
+- 每次结构变更都用容器内 `pg_dump` 备份到 `data/backups/`（已 gitignore），文件名带日期。
+- 用 Prisma Studio（`localhost:5555`）直观看 User / UserWord 表数据；用临时 tsx 脚本 + Prisma Client 直查真实数据（如确认 isRequired 全 true、200 条 WritingRecord 全 isIndependent=true）。
+- 诊断"项目跑不起来"：根因是 `.env` 的 `VITE_API_BASE_URL` 用了上次真机调试的旧局域网 IP（电脑 DHCP 换了 IP），改回 `localhost` 重新编译解决。
+
+### 验证与状态
+
+- 每轮均通过：typecheck、后端单测 21/21、前端自测 14/14、E2E 48/48、前后端 build。
+- 数据库实测：业务表 17→12 张；StageWord 1079 词完好、字段 6→5 个。
+- 所有提交已推送，远端 `main` 与本地同步；两个外部只读 md（`前端必懂.md`/`后端必懂.md`）始终不纳入提交。
+
+---
+
+## 2026-12-03
+
+### 一句话总结
+
+让文档与代码实际实现对齐：修正产品定位/课程结构、删除不存在的选择题需求、移除未使用的 Unit/Level 课程结构、明确"先复习后新词"的核心闭环。
+
+### 主要工作
+
+#### 1. 需求文档对齐实际实现（`6812cc0`、`dd7c9ec`）
+
+- 核实项目无"游戏化闯关"、无"多邻国借鉴"、无"选择题"玩法，删除 prd.md 中相关表述。
+- 核心闭环改为"每日任务 → 到期复习 → 新词 → 拼写 → 总结"。
+- 核实 `I Forgot This Word` 功能完整存在（后端 PUT 接口 + 词库页按钮），保留。
+
+#### 2. 移除 Unit/Level 课程结构（`4cc63f6`）
+
+- 调查结论：Unit 完全未用；Level 仅答题后静默记账，前端从不调用；任务/解锁全基于 StageWord。
+- 备份 → schema 删 4 模型（Unit/Level/LevelWord/UserLevel）→ migration `20261203105000` → 删 3 个接口、2 个 helper、2 个 service 方法 → 删 2 个一次性脚本 → 前端/shared 类型清理 → E2E 删 4 组断言（52→48）。
+- 业务表 17→13 张；重跑 import-final 验证 1079 词重建、用户记录 0 丢失。
+
+#### 3. 明确核心闭环（`a4011b7`）
+
+- 改为"到期复习 → 每日任务 → 学习新词 → 独立拼写 → 间隔复习 → 达到掌握标准 → 词库沉淀 → 阶段解锁"。
+- 强调"先复习、再学新词"是项目最重要原则：首页入口、断点恢复、10 词弹窗前都遵守。
+
+### 验证与状态
+
+- typecheck、单测 21/21、前端自测 14/14、E2E 48/48、build 全绿；提交均已推送。
 
 ---
 
