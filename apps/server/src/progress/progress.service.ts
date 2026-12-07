@@ -330,7 +330,6 @@ export class ProgressService {
         taskType: task.taskType as DailyTaskType,
         taskStatus: task.taskStatus as DailyTaskStatus,
         sequence: task.sequence,
-        retryCount: task.retryCount,
         completedAt: task.completedAt?.toISOString() ?? null,
       })),
     }

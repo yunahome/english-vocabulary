@@ -224,7 +224,6 @@ model DailyTask {
   taskStatus   String    @default("pending")
   sequence     Int       @default(0)
   completedAt  DateTime?
-  retryCount   Int       @default(0)
   createdAt    DateTime  @default(now())
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)

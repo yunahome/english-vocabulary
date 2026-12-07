@@ -718,7 +718,6 @@ Profile 页面建议包括：
 - task_status
 - sequence
 - completed_at
-- retry_count
 
 `task_type`：
 

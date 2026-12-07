@@ -140,7 +140,6 @@ export interface DailyTaskDto {
   taskType: DailyTaskType
   taskStatus: DailyTaskStatus
   sequence: number
-  retryCount: number
   completedAt: string | null
 }
 
