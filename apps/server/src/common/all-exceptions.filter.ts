@@ -37,6 +37,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (exception.code === 'P2002') {
         status = HttpStatus.CONFLICT
         message = '数据冲突：记录已存在'
+      } else if (exception.code === 'P2034') {
+        status = HttpStatus.CONFLICT
+        message = '并发冲突，请重试'
       } else if (exception.code === 'P2025') {
         status = HttpStatus.NOT_FOUND
         message = '记录不存在'

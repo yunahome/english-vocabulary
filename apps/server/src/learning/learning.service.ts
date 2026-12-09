@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma.service'
+import { withTransactionRetry } from '../common/prisma-tx-retry'
 import { SubmitWritingDto } from './dto/submit-writing.dto'
 import type {
   UserWordDto,
@@ -37,118 +38,120 @@ export class LearningService {
     dto: SubmitWritingDto,
   ): Promise<WritingResultDto> {
     const attemptType = dto.attemptType ?? 'scheduled'
-    const now = new Date()
 
-    return this.prisma.$transaction(
-      async (tx) => {
-        const sense = await tx.wordSense.findUnique({
-          where: { id: dto.wordSenseId },
-          select: { id: true, word: { select: { word: true } } },
-        })
-        if (!sense) throw new NotFoundException('词义不存在')
+    return withTransactionRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const now = new Date()
+          const sense = await tx.wordSense.findUnique({
+            where: { id: dto.wordSenseId },
+            select: { id: true, word: { select: { word: true } } },
+          })
+          if (!sense) throw new NotFoundException('词义不存在')
 
-        const user = await tx.user.findUnique({
-          where: { id: userId },
-          select: { id: true, timezone: true },
-        })
-        if (!user) throw new NotFoundException('用户不存在')
+          const user = await tx.user.findUnique({
+            where: { id: userId },
+            select: { id: true, timezone: true },
+          })
+          if (!user) throw new NotFoundException('用户不存在')
 
-        const current = await tx.userWord.findUnique({
-          where: {
-            userId_wordSenseId: {
-              userId,
-              wordSenseId: dto.wordSenseId,
+          const current = await tx.userWord.findUnique({
+            where: {
+              userId_wordSenseId: {
+                userId,
+                wordSenseId: dto.wordSenseId,
+              },
             },
-          },
-        })
-        const snapshot: MasterySnapshot | null = current
-          ? {
-              status: current.status as MasterySnapshot['status'],
-              correctStreak: current.correctStreak,
-              lastCorrectAt: current.lastCorrectAt,
-              masteredAt: current.masteredAt,
-              nextReviewAt: current.nextReviewAt,
-            }
-          : null
-        const isCorrect =
-          dto.inputAnswer.trim().toLowerCase() ===
-          sense.word.word.trim().toLowerCase()
-        const decision = evaluateWritingAttempt({
-          isCorrect,
-          attemptType,
-          now,
-          current: snapshot,
-        })
-
-        const record = await tx.writingRecord.create({
-          data: {
-            userId,
-            wordSenseId: dto.wordSenseId,
-            inputAnswer: dto.inputAnswer,
+          })
+          const snapshot: MasterySnapshot | null = current
+            ? {
+                status: current.status as MasterySnapshot['status'],
+                correctStreak: current.correctStreak,
+                lastCorrectAt: current.lastCorrectAt,
+                masteredAt: current.masteredAt,
+                nextReviewAt: current.nextReviewAt,
+              }
+            : null
+          const isCorrect =
+            dto.inputAnswer.trim().toLowerCase() ===
+            sense.word.word.trim().toLowerCase()
+          const decision = evaluateWritingAttempt({
             isCorrect,
             attemptType,
-            isValidMasteryAttempt: decision.isValidMasteryAttempt,
-            retryOfRecordId: dto.retryOfRecordId ?? null,
-            testedAt: now,
-          },
-        })
+            now,
+            current: snapshot,
+          })
 
-        const userWord = await tx.userWord.upsert({
-          where: {
-            userId_wordSenseId: {
+          const record = await tx.writingRecord.create({
+            data: {
               userId,
               wordSenseId: dto.wordSenseId,
+              inputAnswer: dto.inputAnswer,
+              isCorrect,
+              attemptType,
+              isValidMasteryAttempt: decision.isValidMasteryAttempt,
+              retryOfRecordId: dto.retryOfRecordId ?? null,
+              testedAt: now,
             },
-          },
-          create: {
-            userId,
-            wordSenseId: dto.wordSenseId,
-            status: decision.status,
-            correctStreak: decision.correctStreak,
-            firstLearnedAt: now,
-            lastTestedAt: now,
-            lastCorrectAt: decision.lastCorrectAt,
-            nextReviewAt: decision.nextReviewAt,
-            masteredAt: decision.masteredAt,
-            forgottenAt: null,
-          },
-          update: {
-            status: decision.status,
-            correctStreak: decision.correctStreak,
-            lastTestedAt: now,
-            lastCorrectAt: decision.lastCorrectAt,
-            nextReviewAt: decision.nextReviewAt,
-            masteredAt: decision.masteredAt,
-            ...(decision.clearForgotten ? { forgottenAt: null } : {}),
-          },
-        })
+          })
 
-        // 首次达到掌握标准：当日掌握数 +1，并检查是否可自动解锁下一阶段
-        const justMastered =
-          decision.status === 'mastered' &&     // 本次判定结果是 mastered
-          decision.isValidMasteryAttempt &&    // 是有效尝试（不是被闸门拦下的）
-          current?.status !== 'mastered'       // 进来之前还没掌握
-        if (justMastered) {
-          await incrementTodayMastered(tx, userId, now, user.timezone)
-        }
-        // 每次提交后检查阶段解锁（幂等）
-        await autoUnlockStageIfReady(tx, userId, now)
+          const userWord = await tx.userWord.upsert({
+            where: {
+              userId_wordSenseId: {
+                userId,
+                wordSenseId: dto.wordSenseId,
+              },
+            },
+            create: {
+              userId,
+              wordSenseId: dto.wordSenseId,
+              status: decision.status,
+              correctStreak: decision.correctStreak,
+              firstLearnedAt: now,
+              lastTestedAt: now,
+              lastCorrectAt: decision.lastCorrectAt,
+              nextReviewAt: decision.nextReviewAt,
+              masteredAt: decision.masteredAt,
+              forgottenAt: null,
+            },
+            update: {
+              status: decision.status,
+              correctStreak: decision.correctStreak,
+              lastTestedAt: now,
+              lastCorrectAt: decision.lastCorrectAt,
+              nextReviewAt: decision.nextReviewAt,
+              masteredAt: decision.masteredAt,
+              ...(decision.clearForgotten ? { forgottenAt: null } : {}),
+            },
+          })
 
-        return {
-          recordId: record.id,
-          isCorrect,
-          isValidMasteryAttempt: decision.isValidMasteryAttempt,
-          correctStreak: decision.correctStreak,
-          status: userWord.status as WritingResultDto['status'],
-          mastered: userWord.status === 'mastered',
-          nextReviewAt: userWord.nextReviewAt?.toISOString() ?? null,
-          reason:
-            decision.status === 'mastered' && decision.isValidMasteryAttempt
-              ? `连续 ${MASTERY_STREAK} 次有效正确，已掌握`
-              : decision.reason,
-        }
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          // 首次达到掌握标准：当日掌握数 +1，并检查是否可自动解锁下一阶段
+          const justMastered =
+            decision.status === 'mastered' &&     // 本次判定结果是 mastered
+            decision.isValidMasteryAttempt &&    // 是有效尝试（不是被闸门拦下的）
+            current?.status !== 'mastered'       // 进来之前还没掌握
+          if (justMastered) {
+            await incrementTodayMastered(tx, userId, now, user.timezone)
+          }
+          // 每次提交后检查阶段解锁（幂等）
+          await autoUnlockStageIfReady(tx, userId, now)
+
+          return {
+            recordId: record.id,
+            isCorrect,
+            isValidMasteryAttempt: decision.isValidMasteryAttempt,
+            correctStreak: decision.correctStreak,
+            status: userWord.status as WritingResultDto['status'],
+            mastered: userWord.status === 'mastered',
+            nextReviewAt: userWord.nextReviewAt?.toISOString() ?? null,
+            reason:
+              decision.status === 'mastered' && decision.isValidMasteryAttempt
+                ? `连续 ${MASTERY_STREAK} 次有效正确，已掌握`
+                : decision.reason,
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
     )
   }
 

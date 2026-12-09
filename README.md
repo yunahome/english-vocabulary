@@ -15,7 +15,7 @@
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
 - **1079 个单词发音音频**已用 edge-tts 生成（`data/audio/`，可重建），后端 `/api/audio/:filename` 提供播放，前端已接入；并已全量上传腾讯云 COS（真机走 COS 域名，见下方发布步骤）。进入 New Word 页自动播放一次发音。
 - **复习优先 + 统一复习口径**：首页锁、断点恢复、10 词弹窗前全部先复习；复习队列 = 到期词 ∪ 今日未完成复习任务（去重）。
-- 验证：**单测 21/21、E2E 48/48、前端自测 14/14**，typecheck 与 build 通过。
+- 验证：**单测 24/24、E2E 48/48、前端自测 14/14**，typecheck 与 build 通过。
 
 后续（未接入）：学习提醒、云端部署。
 
@@ -77,7 +77,7 @@ english-vocabulary/
 │           ├── app.module.ts         # 向上查找 .env（findEnvFiles）
 │           ├── auth/                 # 微信登录与会话 Token
 │           ├── catalog/ learning/ progress/ home/ words/
-│           ├── common/ health/       # 统一响应、异常过滤、健康检查
+│           ├── common/ health/       # 统一响应、异常过滤、健康检查、事务重试（prisma-tx-retry.ts）
 │           └── progress-rules.ts / progress-helpers.ts  # 规则与共享判定
 ├── packages/shared/src/index.ts      # 前后端共享 TypeScript 类型
 ├── data/
@@ -150,7 +150,7 @@ english-vocabulary/
 - **Current Stage `x / 1079 learned`**：算所有已学习词（UserWord 有记录即算，含 learning）。
 - **Today's Tasks / 主按钮**：显示今日新学与复习数量。
 
-**词表顺序 vs 学习乱序**：数据库按 Excel 行序存 `WordSense.sortOrder`（1–1079），课程与每日任务按该顺序取词；前端 `buildItemsByIds()` 仅对当前批次内做 Fisher-Yates 洗牌，不改变数据库顺序，断点恢复按已存队列原样还原。
+**词表顺序 vs 学习乱序**：课程顺序由 `StageWord.sortOrder` 决定（1–1079，即最终词表 Excel 行序），每日任务按该顺序取词；`WordSense.sortOrder` 表示词义在该单词内部的顺序，当前每词一义故均为 1。前端 `buildItemsByIds()` 仅对当前批次内做 Fisher-Yates 洗牌，不改变数据库顺序，断点恢复按已存队列原样还原。
 
 **TabBar**：微信原生 tabBar，图标由 `apps/miniapp/scripts/gen-tab-icons.mjs` 生成。**UI 素材**：`static/assets/` 下图片从 UI 设计稿裁出；1079 个单词发音已生成并接入，本地走 `/api/audio/:filename`、真机走 COS 域名。
 
@@ -231,7 +231,7 @@ curl http://localhost:3000/api/catalog/stages   # 需登录态
 
 ```bash
 pnpm test:e2e                                    # 52 项
-pnpm --filter @english-vocabulary/server test     # 单测 21 项
+pnpm --filter @english-vocabulary/server test     # 单测 24 项
 pnpm typecheck
 ```
 
@@ -257,7 +257,7 @@ pnpm dev:miniapp    # 只启动 uni-app 小程序（watch）
 pnpm build          # 构建后端与小程序
 pnpm typecheck      # 前后端类型检查
 pnpm test:e2e       # 端到端测试（52 项，需后端在 3000 端口运行）
-pnpm --filter @english-vocabulary/server test  # 后端单测（20 项）
+pnpm --filter @english-vocabulary/server test  # 后端单测（24 项）
 pnpm db:generate    # 重新生成 Prisma Client
 pnpm db:migrate     # 开发期迁移并生成 migration
 pnpm db:deploy      # 应用现有 migration（生产环境）
@@ -278,6 +278,10 @@ H5 预览：`pnpm --filter @english-vocabulary/miniapp dev:h5 -- --port 8081`。
 - **登录时机**：`App.vue` 的 `onLaunch` 统一调用 `userStore.ensureUser()`；各页面的调用由 store 的 in-flight Promise 合并，不会重复 `wx.login`。
 - **断点恢复**：会话快照存 `DailyLearning.lastLearningPosition` 并同步本地 storage，按 `savedAt` 取较新者，跨日失效。
 - **词表数据工程**：两份 Excel → 六项清洗 → 按基准词表过滤 → 拆分 a/an、补 be 动词 → 1079 词。中间文件在 `data/integration/`，最终词表 `final-wordlist.json`，导入前全库备份在 `data/integration/backups/`（gitignore）。
+- **sortOrder 口径**：`StageWord.sortOrder` 是课程顺序（词表行序，1–1079）；`WordSense.sortOrder` 是词义在该单词内部的顺序，当前每词一义故全为 1。`import-final-wordlist.ts` 已按此口径写入；历史数据中 1078 条误用的全局行号已修正，旧值备份在 `WordSense_sortOrder_backup_20261208`。
+- **数据库名**：`POSTGRES_DB` / `DATABASE_URL` 统一为 `english_vocabulary`。早期 `.env` 中的拼写错误 `englis_vocabulary` 已修正，数据库本身也已改名，数据未受影响。
+- **Serializable 事务冲突重试**：`submitWriting` 使用 Serializable 隔离级别防止并发提交丢失更新；新增 `src/common/prisma-tx-retry.ts`，对 Prisma `P2034`（PostgreSQL 40001 序列化冲突）整事务重试至多 3 次（指数退避 + 抖动），非冲突错误不重试。重试耗尽时全局过滤器返回 409「并发冲突，请重试」，而非 400。
+- **数据库查询入口**：Prisma Studio 用于图形浏览数据；跑原生 SQL 用 `~/.docker/bin/docker exec -it english-vocabulary-postgres psql -U postgres -d english_vocabulary`（本机无原生 psql，docker CLI 在 `~/.docker/bin`）。
 - **Prisma 迁移**：修改 schema 后依次执行 `pnpm db:generate` 和 `pnpm db:migrate`。
 
 ## 联调注意事项
@@ -287,7 +291,7 @@ H5 预览：`pnpm --filter @english-vocabulary/miniapp dev:h5 -- --port 8081`。
 - **微信登录**：服务端需配置 `WECHAT_APP_SECRET` 与高强度的 `AUTH_TOKEN_SECRET`。
 - **自定义导航栏**：Home、学习流程页与 Vocabulary / Progress / Profile 使用 `navigationStyle: custom`。
 - **端口冲突**：`EADDRINUSE port 3000` 表示已有后端在跑，不要重复启动。
-- **数据库配置**：根目录 `.env` 的 `DATABASE_URL` 中 `pgbouncer=true&connection_limit=1` 为兼容 PGlite 添加，对真实 PostgreSQL 无副作用。数据存于 Docker 卷 `database_postgres_data`，`pnpm db:down` 只停容器、不删数据。
+- **数据库配置**：根目录 `.env` 的 `DATABASE_URL` 中 `pgbouncer=true&connection_limit=1` 为兼容 PGlite 添加，对真实 PostgreSQL 无副作用。库名是 `english_vocabulary`（不是 `englis_vocabulary`），数据存于 Docker 卷 `database_postgres_data`，`pnpm db:down` 只停容器、不删数据。
 - **发音素材（本地/模拟器）**：1079 个 mp3 在 `data/audio/`，后端 `/api/audio/:filename` 提供，前端 `resolveAudioUrl()` 拼 `VITE_API_BASE_URL` 播放。音频 13MB 不进小程序包（编译产物仅 848KB）。
 - **真机发布（COS）**：
   1. 腾讯云开通 COS，建桶（**公有读私有写**），`pip install cos-python-sdk-v5`

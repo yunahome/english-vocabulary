@@ -1,9 +1,10 @@
 /**
- * 全量导入最终词表（1079 词），按 Excel 行顺序写入 sortOrder。
+ * 全量导入最终词表（1079 词）：StageWord.sortOrder 按 Excel 行顺序（课程顺序），
+ * WordSense.sortOrder 按词义在该单词内部的顺序（当前每词一义，故均为 1）。
  *
  * 策略：
  * 1. 解析 data/integration/final-wordlist.json（由最终 Excel 导出）
- * 2. 按 word 建/更新 Word，按 wordId + definition 建/更新 WordSense，sortOrder = 行号
+ * 2. 按 word 建/更新 Word，按 wordId + definition 建/更新 WordSense，sortOrder = 该词内第几个词义
  * 3. 清空旧 StageWord，按行顺序重建（阶段必学词，sortOrder = 行号）
  * 4. 迁移用户学习记录：按 old 词义的 word+definition 找到 new 词义 ID，重定向引用
  * 5. 无法映射的旧词义记录归档统计后删除（随 WordSense 级联）
@@ -53,11 +54,14 @@ async function main() {
   let wordCreated = 0
   let senseCreated = 0
   const newSenseIds: string[] = []
+  const senseOrderByWord = new Map<string, number>()
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]
-    const sortOrder = i + 1
     const wordName = str(r.word).trim()
     if (!wordName) continue
+    const wordKey = wordName.toLowerCase()
+    const senseSortOrder = (senseOrderByWord.get(wordKey) ?? 0) + 1
+    senseOrderByWord.set(wordKey, senseSortOrder)
 
     const word = await prisma.word.upsert({
       where: { word: wordName },
@@ -102,7 +106,7 @@ async function main() {
       mnemonic: str(r.mnemonic) || null,
       usageNotes: str(r.usageNotes) || null,
       sourceText: str(r.sourceText) || null,
-      sortOrder,
+      sortOrder: senseSortOrder,
     }
     let sense
     if (existing) {
