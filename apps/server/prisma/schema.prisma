@@ -20,7 +20,6 @@ model Word {
   updatedAt        DateTime @updatedAt
 
   senses          WordSense[]
-  forms           WordForm[]
 
   @@index([createdAt])
 }
@@ -38,7 +37,6 @@ model User {
   userStages      UserStage[]
   dailyLearnings  DailyLearning[]
   dailyTasks      DailyTask[]
-  reviewRecords   ReviewRecord[]
 }
 
 // ===== 第一批：课程管理（Stage）=====
@@ -59,7 +57,7 @@ model Stage {
   @@index([sortOrder])
 }
 
-// ===== 第二批：词汇体系（WordSense / WordForm）=====
+// ===== 第二批：词汇体系（WordSense）=====
 // 注意：Word.id 是 text 类型（旧表），所以外键 wordId 不加 @db.Uuid，
 // 保持与 Word.id 类型一致，否则 Prisma 校验会失败。
 // Word 的 meaning / example 字段暂时保留（现有 API 与小程序依赖），
@@ -85,22 +83,9 @@ model WordSense {
   userWords      UserWord[]
   writingRecords WritingRecord[]
   dailyTasks     DailyTask[]
-  reviewRecords  ReviewRecord[]
 
   @@index([wordId])
   @@index([wordId, sortOrder])
-}
-
-model WordForm {
-  id       String @id @default(uuid()) @db.Uuid
-  wordId   String
-  form     String
-  formType String
-
-  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
-
-  @@unique([wordId, form, formType])
-  @@index([wordId])
 }
 
 // ===== 第三批：课程与词汇关联（StageWord）=====
@@ -235,20 +220,3 @@ model DailyTask {
   @@index([wordSenseId])
 }
 
-model ReviewRecord {
-  id             String    @id @default(uuid()) @db.Uuid
-  userId         String
-  wordSenseId    String    @db.Uuid
-  scheduledAt    DateTime
-  completedAt    DateTime?
-  result         String?
-  sequenceNumber Int       @default(0)
-  createdAt      DateTime  @default(now())
-
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  wordSense WordSense @relation(fields: [wordSenseId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([wordSenseId])
-  @@index([scheduledAt])
-}

@@ -3,7 +3,7 @@
 数据库：PostgreSQL 16（Docker 容器 `english-vocabulary-postgres`），ORM：Prisma 6.19.3。
 无 Docker 时可用 PGlite 通过 PostgreSQL 协议暴露 5432 端口，代码无需改动。
 
-## 当前表清单（12 张业务表）
+## 当前表清单（10 张业务表）
 
 完整定义见 `apps/server/prisma/schema.prisma`，迁移 SQL 见 `apps/server/prisma/migrations/`。
 
@@ -13,14 +13,12 @@
 | 旧联调 | `User` | 用户（`openid` 唯一） |
 | 课程 | `Stage` | 五个学习阶段（Elementary / Junior High / Senior High / CET-4 / IELTS） |
 | 词汇 | `WordSense` | 单词的具体词义、词性、例句 |
-| 词汇 | `WordForm` | 词形变化 |
 | 关联 | `StageWord` | 阶段→词义映射（`sortOrder` 决定顺序），阶段内每个词都是必学，驱动每日任务与阶段解锁 |
 | 掌握 | `UserWord` | 用户 × 词义的掌握状态（唯一 `userId + wordSenseId`） |
 | 掌握 | `WritingRecord` | 每次拼写提交的完整历史 |
 | 进度 | `UserStage` | 用户阶段解锁状态 |
 | 每日 | `DailyLearning` | 每日汇总（新词数 / 复习数 / 掌握数 / 最低任务完成标记） |
 | 每日 | `DailyTask` | 当日具体任务（唯一 `userId + learningDate + wordSenseId + taskType`） |
-| 复习 | `ReviewRecord` | 复习记录 |
 
 ## 关键类型约定
 

@@ -106,7 +106,7 @@ apps/server/
 │   └── words/                     GET /words（词库查询；写接口已移除）
 │
 ├── prisma/
-│   ├── schema.prisma              ★ 数据库表结构定义（12 张表）
+│   ├── schema.prisma              ★ 数据库表结构定义（10 张表）
 │   ├── migrations/                历次迁移 SQL（版本控制）
 │   ├── seed.ts                    初始化课程骨架（最终词表由 import-final-wordlist.ts 导入）
 │   ├── import-enrichment.ts       导入完整学习资料
@@ -126,7 +126,7 @@ apps/server/
 
 ---
 
-## 三、数据库：12 张表怎么理解
+## 三、数据库：10 张表怎么理解
 
 `prisma/schema.prisma` 是表结构的唯一定义。Prisma 根据它生成 TypeScript 客户端，所以**改表不能只改数据库，要先改 schema**。
 
@@ -136,10 +136,10 @@ apps/server/
 |---|---|---|
 | 用户 | `User` | 微信 openid、昵称、时区 |
 | 课程 | `Stage` | 学段（小学/初中…） |
-| 词 | `Word`、`WordSense`、`WordForm` | 单词、词义（一个词可多义）、词形变化 |
+| 词 | `Word`、`WordSense` | 单词、词义（一个词可多义） |
 | 课程-词关联 | `StageWord` | 哪个阶段包含哪些必学词义，`sortOrder` 决定顺序 |
 | 用户学习 | `UserWord`、`WritingRecord`、`UserStage` | 每个词的掌握状态、每次答题历史、阶段完成状态 |
-| 每日 | `DailyLearning`、`DailyTask`、`ReviewRecord` | 当日汇总、当日任务列表、复习记录 |
+| 每日 | `DailyLearning`、`DailyTask` | 当日汇总、当日任务列表 |
 
 ### 3.2 几个关键概念
 

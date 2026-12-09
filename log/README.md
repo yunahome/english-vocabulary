@@ -4,7 +4,7 @@
 
 > **约定**：每次修改代码并提交前，都要把本次变更追加到本文件对应日期的章节下（没有当天章节就新建一个），与 README 同步更新。
 
-- [2026-12-09](#2026-12-09) — sortOrder 口径修复、数据库名订正、Serializable 事务冲突重试、文档同步
+- [2026-12-09](#2026-12-09) — sortOrder 口径修复、数据库名订正、Serializable 事务冲突重试、删除 WordForm/ReviewRecord 空表、文档同步
 - [2026-12-07](#2026-12-07) — 删除 DailyTask.retryCount 死字段
 - [2026-12-04](#2026-12-04) — 死代码大清理：Unit/Level、LearningRecord、isIndependent、isRequired、早期联调页
 - [2026-12-03](#2026-12-03) — 需求文档对齐实际实现、删除选择题需求、移除 Unit/Level、修正核心闭环
@@ -30,6 +30,14 @@
 - **事务冲突**：`submitWriting` 使用 Serializable 防止并发丢失更新；新增 `src/common/prisma-tx-retry.ts`，对 Prisma `P2034`（PostgreSQL 40001）整事务重试至多 3 次（指数退避 + 抖动），重试时重算 `now`；全局过滤器把 P2034 映射为 409。新增 3 项单测。
 - **文档同步**：根目录 README、`prd.md`、`docs/PRD.md`、`apps/server/DEVELOPMENT.md`、本日志；测试数字统一为 24/24。
 - 代码与 README 已在 `82e79aa` 提交；本次文档同步单独提交。
+
+#### 追加：删除 WordForm / ReviewRecord 两张空表（下午）
+
+- 全量核查结论：`WordForm`（早期规划的词形变化）与 `ReviewRecord`（早期规划的复习预约）均 0 行数据、全项目零代码引用；复习历史实际由 `WritingRecord` + `UserWord.nextReviewAt` 承载。
+- 操作：备份数据库到 `data/backups/` → schema 删两模型及三处反向关系字段（`Word.forms`、`User.reviewRecords`、`WordSense.reviewRecords`）→ migration `20261209160000_remove_empty_tables` → 文档同步。
+- 文档同步：`prd.md`（两章节标注已移除）、`docs/Database-Design.md`、`docs/PRD.md`、`README.md`、`AGENTS.md`、`apps/server/DEVELOPMENT.md` 表数 12→10；`docs/UI-Specification.md`、`docs/API-Specification.md`、`database/README.md` 不涉及两表，无需改。
+- 澄清：`User.userStages` 每个用户 5 条是正常设计（5 阶段各一条状态记录，status 存 locked/unlocked/completed）；`Stage.userStages` 是关系另一端，不能删；`Stage.isActive` 在用，控制阶段展示。
+- 数据库实测：业务表 12→10 张；Word 1079 词、UserStage 155 条完好。
 
 ### 验证
 

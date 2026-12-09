@@ -9,7 +9,7 @@
 
 **工程骨架 + 核心学习闭环 MVP + 微信鉴权 + 学习断点恢复 + 最终词表，均已落地。**
 
-- 数据库 12 张业务表；前端 4 个 Tab + 4 个学习流程页；后端 REST 接口与业务规则全部打通。
+- 数据库 10 张业务表；前端 4 个 Tab + 4 个学习流程页；后端 REST 接口与业务规则全部打通。
 - PRD 第 14 章 MVP 17 项**全部实现**；补掌握模式已有独立入口。
 - **课程词库 1079 个必学词义**，来自「小学英语词汇图解+联想记忆法」基准词表，经过六项清洗（词性英文化、音标统一、列改名、例句翻译归位、英文释义补齐、中文释义去重）并按基准词表过滤。全部挂在 Elementary 阶段的 StageWord（阶段必学词）上；课程仅以 Stage 驱动学习（历史上的 Unit/Level 分组及其接口已移除）。
 - 严格阶段解锁、7 天间隔强校验、每 10 词弹窗、每日新词按批生成、今日已通过词不重复学、断点恢复、批次内乱序均已实现并有测试覆盖。
@@ -65,7 +65,7 @@ english-vocabulary/
 │   │       └── build/mp-weixin/      # pnpm build 输出，生产用
 │   └── server/                       # NestJS 后端
 │       ├── prisma/
-│       │   ├── schema.prisma         # 12 张业务表
+│       │   ├── schema.prisma         # 10 张业务表
 │       │   ├── migrations/           # 迁移 SQL
 │       │   ├── seed.ts               # 建课程骨架（幂等；最终词表由 import-final 导入）
 │       │   ├── lesson-words-extra.ts # 扩展词表 80 个
@@ -96,9 +96,9 @@ english-vocabulary/
 
 ## 已实现功能
 
-### 数据库（12 张业务表）
+### 数据库（10 张业务表）
 
-课程（Stage）、词汇（Word / WordSense / WordForm）、关联（StageWord，驱动每日任务与阶段解锁）、用户掌握（UserWord / WritingRecord）、进度与每日任务（UserStage / DailyLearning / DailyTask / ReviewRecord）、用户与鉴权。
+课程（Stage）、词汇（Word / WordSense）、关联（StageWord，驱动每日任务与阶段解锁）、用户掌握（UserWord / WritingRecord）、进度与每日任务（UserStage / DailyLearning / DailyTask）、用户与鉴权。
 
 `WordSense` 除音标、词性、中英文释义、例句与翻译、记忆技巧外，还保留 `usageNotes`（用法说明）与 `sourceText`（原始资料文本）。
 

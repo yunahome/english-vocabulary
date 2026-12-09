@@ -603,14 +603,9 @@ Profile 页面建议包括：
 - example
 - sort_order（词义在该单词内部的顺序；当前每个词只有一个词义，故均为 1）
 
-## 11.4 WordForm
+## 11.4 WordForm（已移除）
 
-单词词形表：
-
-- id
-- word_id
-- form
-- form_type
+早期规划的词形变化表，因功能未实现、表始终为空，已从数据库与代码中移除。词形变化目前不在本项目范围内。
 
 ## 11.5 StageWord
 
@@ -694,17 +689,9 @@ Profile 页面建议包括：
 - last_learning_position
 - next_prompt_at
 
-## 11.10 ReviewRecord
+## 11.10 ReviewRecord（已移除）
 
-复习记录表：
-
-- id
-- user_id
-- word_sense_id
-- scheduled_at
-- completed_at
-- result
-- sequence_number
+早期规划的复习预约记录表，实际复习历史由 WritingRecord + UserWord.nextReviewAt 承载，该表始终为空，已从数据库与代码中移除。
 
 ## 11.11 DailyTask
 
