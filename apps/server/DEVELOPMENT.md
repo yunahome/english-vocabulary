@@ -89,7 +89,8 @@ apps/server/
 │   │
 │   ├── common/                    全局基础设施
 │   │   ├── transform.interceptor.ts  成功响应统一包 { code, data, message }
-│   │   ├── all-exceptions.filter.ts  异常统一转成 { code, data:null, message }
+│   │   ├── all-exceptions.filter.ts  异常统一转成 { code, data:null, message }（P2034 → 409）
+│   │   ├── prisma-tx-retry.ts     Serializable 冲突重试（P2034，整事务重做）
 │   │   └── date-time.ts           时区处理：dateKeyInTimeZone / parseDateKey 等
 │   │
 │   ├── health/                    GET /health（公开，不带 token 也能调）
@@ -144,6 +145,7 @@ apps/server/
 
 - **Word vs WordSense**：`Word` 是拼写（如 `lion`），`WordSense` 是词义（如"狮子"）。同名不同义是两个 WordSense。前端学习、答题、任务全部围绕 **WordSense ID**，不是 Word ID。
 - **StageWord**：标记"这个词义属于某阶段必学"，每日任务与阶段解锁都看它。
+- **两个 `sortOrder` 的口径**：`StageWord.sortOrder` 是课程顺序（最终词表行序，1–1079）；`WordSense.sortOrder` 是词义在该单词内部的顺序，当前每词一义故全为 1。`import-final-wordlist.ts` 已按此口径写入，历史误用的 1078 条全局行号已修正（旧值备份在 `WordSense_sortOrder_backup_20261208`）。
 - **阶段内每个词都是必学**：StageWord 关联表中的词全部参与首页进度、每日任务与阶段解锁，没有"非必学"标记。
 - **状态字段都是字符串**（`UserWord.status`、`UserStage.status` 等），不是数据库枚举。取值约定在代码里：
   - `UserWord.status`: `not_started` / `learning` / `mastered`
@@ -274,6 +276,14 @@ submitWriting 掌握一个词
 | `masteredCount`（全局） | 历史累计掌握数 | UserWord 表按 `status=mastered` 统计 |
 | `currentStage.learnedWords` | 当前阶段已学习词数（含 learning） | home.service 按 UserWord 有记录统计 |
 
+### 6.5 并发事务与冲突重试
+
+`submitWriting` 使用 `Serializable` 隔离级别，避免并发提交同时读到旧 `correctStreak` 造成丢失更新。Serializable 下可能出现 PostgreSQL `40001` 序列化冲突，在 Prisma 里表现为 `P2034`：
+
+- `src/common/prisma-tx-retry.ts` 的 `withTransactionRetry()` 只对 `P2034` **重做整笔事务**，最多重试 3 次（指数退避 + 抖动）；`NotFoundException`、`P2002` 等非冲突错误不重试。
+- 每次重试重新计算 `now` 并重跑全部读写，保证掌握判定基于最新快照。
+- 重试耗尽后全局过滤器返回 409「并发冲突，请重试」，不再是 400。
+
 ---
 
 ## 七、日常开发操作
@@ -302,7 +312,7 @@ pnpm dev          # nest start --watch，改 .ts 自动重启
 ```bash
 # 在仓库根目录
 pnpm typecheck                                   # 前后端类型检查
-pnpm --filter @english-vocabulary/server test     # 后端单测（20 项）
+pnpm --filter @english-vocabulary/server test     # 后端单测（24 项）
 pnpm test:e2e                                    # 端到端测试（52 项，需后端在跑）
 
 # 或在 apps/server 目录
@@ -388,7 +398,8 @@ model WordSense {
 
 1. Docker 容器在不在：`~/.docker/bin/docker ps`（CLI 在 `~/.docker/bin`，新开终端才在 PATH）
 2. 端口：`lsof -nP -iTCP:5432 -sTCP:LISTEN`
-3. `.env` 的 `DATABASE_URL` 指向对不对
+3. `.env` 的 `DATABASE_URL` 指向对不对，库名必须是 `english_vocabulary`（早期拼错成 `englis_vocabulary`，已修正）
+4. 要跑原生 SQL：`~/.docker/bin/docker exec -it english-vocabulary-postgres psql -U postgres -d english_vocabulary`（本机无原生 psql）
 
 ### 8.3 `pnpm dev` 后端起不来
 

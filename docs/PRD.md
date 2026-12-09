@@ -50,7 +50,8 @@
 - [x] 严格阶段解锁：`unlockNextStage` 校验当前阶段全部必学词义 mastered，否则拒绝解锁
 - [x] 7 天间隔服务端强校验：`mastery-rules.ts` 作为掌握规则唯一入口，相邻有效正确不足 7 天不计入（首次→第三次 ≥14 天由相邻间隔自然满足）
 - [x] 用户时区持久化：`User.timezone` + `dateKeyInTimeZone`，每日任务按用户自然日计算
-- [x] 单元测试 21 项：时区 / 掌握规则 / Token 签名与过期校验 / 批次选词
+- [x] 单元测试 24 项：时区 / 掌握规则 / Token 签名与过期校验 / 批次选词 / Serializable 事务冲突重试
+- [x] Serializable 事务冲突重试：`submitWriting` 对 Prisma `P2034` 整事务重试至多 3 次，耗尽返回 409
 
 ### M4：学习流程完善 ✅
 

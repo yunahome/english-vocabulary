@@ -601,7 +601,7 @@ Profile 页面建议包括：
 - part_of_speech
 - definition
 - example
-- sort_order
+- sort_order（词义在该单词内部的顺序；当前每个词只有一个词义，故均为 1）
 
 ## 11.4 WordForm
 
@@ -619,7 +619,7 @@ Profile 页面建议包括：
 - id
 - stage_id
 - word_sense_id
-- is_new_teaching
+- sort_order（课程顺序，即最终词表行序 1–1079，驱动每日任务按序取词）
 
 ## 11.6 UserStage
 
@@ -785,6 +785,7 @@ DailyTask 用于记录当天具体任务，支持断点恢复、复习优先级�
 - 每次拼写测试提交后保存记录。
 - 不能因退出小程序导致学习记录丢失。
 - 关键掌握次数和阶段解锁逻辑由服务端校验。
+- 并发提交拼写测试使用 Serializable 事务，并对序列化冲突（Prisma `P2034`）整事务重试，避免掌握次数或阶段解锁因并发丢失。
 
 ## 13.2 时间规则
 

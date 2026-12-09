@@ -4,6 +4,7 @@
 
 > **约定**：每次修改代码并提交前，都要把本次变更追加到本文件对应日期的章节下（没有当天章节就新建一个），与 README 同步更新。
 
+- [2026-12-09](#2026-12-09) — sortOrder 口径修复、数据库名订正、Serializable 事务冲突重试、文档同步
 - [2026-12-07](#2026-12-07) — 删除 DailyTask.retryCount 死字段
 - [2026-12-04](#2026-12-04) — 死代码大清理：Unit/Level、LearningRecord、isIndependent、isRequired、早期联调页
 - [2026-12-03](#2026-12-03) — 需求文档对齐实际实现、删除选择题需求、移除 Unit/Level、修正核心闭环
@@ -12,6 +13,30 @@
 - [2026-11-27](#2026-11-27) — 最终词表导入 1079 词、后端/前端严重问题修复、开发文档、代码审查
 - [2026-11-26](#2026-11-26) — 核心学习闭环 MVP、10 词弹窗、断点恢复、PDF 词表、课程结构重组
 - [2026-11-25](#2026-11-25) — 项目初始化（monorepo + 前后端骨架）、Docker/PGlite、微信登录、首页统计
+
+---
+
+## 2026-12-09
+
+### 一句话总结
+
+修正 `sortOrder` 两个字段的业务口径并修复历史数据，统一数据库名为 `english_vocabulary`，为 Serializable 事务补上 `P2034` 冲突重试，并同步全部文档。
+
+### 主要工作
+
+- **sortOrder 口径**：`StageWord.sortOrder` 保持课程顺序（最终词表行序 1–1079）；`WordSense.sortOrder` 改为词义在该单词内部的顺序，当前每词一义故全为 1。`import-final-wordlist.ts` 不再把课程行号写进 `WordSense`。
+- **数据修复**：备份 1079 行到 `WordSense_sortOrder_backup_20261208`，UPDATE 1078 条历史误用数据为 1。验证 StageWord 仍为 1–1079 无重复，`world / 世界` 为 `sense_order=1 / stage_order=1067`。
+- **数据库名**：`.env` 的 `POSTGRES_DB` / `DATABASE_URL` 由拼错的 `englis_vocabulary` 改为 `english_vocabulary`，数据库实例同步改名；重启 3000 后端与 5555 Prisma Studio 使其生效。
+- **事务冲突**：`submitWriting` 使用 Serializable 防止并发丢失更新；新增 `src/common/prisma-tx-retry.ts`，对 Prisma `P2034`（PostgreSQL 40001）整事务重试至多 3 次（指数退避 + 抖动），重试时重算 `now`；全局过滤器把 P2034 映射为 409。新增 3 项单测。
+- **文档同步**：根目录 README、`prd.md`、`docs/PRD.md`、`apps/server/DEVELOPMENT.md`、本日志；测试数字统一为 24/24。
+- 代码与 README 已在 `82e79aa` 提交；本次文档同步单独提交。
+
+### 验证
+
+- `typecheck` 通过；后端单测 **24/24** 通过；`pnpm build` 通过。
+- 3000 端口后端重启后 `/api/health` 返回 ok；Prisma Studio（5555）可访问。
+- `lesson-words-extra.ts` 确认仍被 `seed.ts` 引用（80 条扩展词），未删除。
+- 提交状态：`main` 领先 `origin/main`，尚未 push。
 
 ---
 
